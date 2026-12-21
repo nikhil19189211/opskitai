@@ -3,8 +3,8 @@ import {
   ArrowDown,
   InstagramLogo,
   Sparkle,
-  CheckCircle,
-  ClockCountdown,
+  FolderOpen,
+  ShoppingBagOpen,
   BookOpenText,
 } from '@phosphor-icons/react';
 import { SITE_CONFIG } from '../data/catalog';
@@ -114,7 +114,7 @@ export default function Hero({ stats, onExploreClick }) {
     <section
       id="top"
       ref={sectionRef}
-      className="relative pt-7 pb-6 sm:pt-12 sm:pb-10 px-4 sm:px-6 lg:px-8 overflow-hidden"
+      className="relative pt-5 pb-4 sm:pt-12 sm:pb-10 px-5 sm:px-6 lg:px-8 overflow-hidden"
     >
       {/* Interactive dot-grid canvas */}
       <canvas
@@ -143,7 +143,7 @@ export default function Hero({ stats, onExploreClick }) {
               tilt.bounce ? 0.93 : 1
             })`,
           }}
-          className="mb-4 sm:mb-5 w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden bg-[var(--bg-elevated)] border-2 border-[var(--bg-elevated)] ring-1 ring-[var(--border-strong)] shadow-[0_16px_36px_-14px_rgba(194,65,12,0.35)] inline-flex items-center justify-center transition-transform duration-200 cursor-pointer select-none"
+          className="mb-3 sm:mb-5 w-14 h-14 sm:w-24 sm:h-24 rounded-full overflow-hidden bg-[var(--bg-elevated)] border-2 border-[var(--bg-elevated)] ring-1 ring-[var(--border-strong)] shadow-[0_14px_30px_-14px_rgba(194,65,12,0.32)] inline-flex items-center justify-center transition-transform duration-200 cursor-pointer select-none"
         >
           <img
             src="/opskitai-avatar.jpg"
@@ -153,59 +153,59 @@ export default function Hero({ stats, onExploreClick }) {
         </button>
 
         {/* Creator Pill */}
-        <div className="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-elevated)] border border-hairline shadow-xs mb-4 max-w-full">
-          <Sparkle size={12} weight="fill" className="text-accent shrink-0" aria-hidden="true" />
-          <span className="text-[11px] font-medium text-secondary leading-snug">
+        <div className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-[var(--bg-elevated)] border border-hairline shadow-xs mb-3 sm:mb-4 max-w-full">
+          <Sparkle className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-accent shrink-0" weight="fill" aria-hidden="true" />
+          <span className="text-[10px] sm:text-[11px] font-medium text-secondary leading-snug">
             {SITE_CONFIG.heroEyebrow} · Projects, Guides &amp; Codebases
           </span>
         </div>
 
         {/* Display Headline with Editorial Italic Script Accent */}
-        <h1 className="font-display font-bold text-[28px] min-[390px]:text-[32px] sm:text-[42px] lg:text-[48px] tracking-[-0.03em] leading-[1.1] text-primary max-w-[700px]">
-          <span className="font-editorial italic font-normal text-accent text-[34px] min-[390px]:text-[39px] sm:text-[50px] lg:text-[58px] pr-1.5">
+        <h1 className="font-display font-bold text-[22px] min-[390px]:text-[25px] sm:text-[42px] lg:text-[48px] tracking-[-0.03em] leading-[1.15] text-primary max-w-[330px] sm:max-w-[700px]">
+          <span className="font-editorial italic font-normal text-accent text-[27px] min-[390px]:text-[30px] sm:text-[50px] lg:text-[58px] pr-1 sm:pr-1.5">
             {SITE_CONFIG.heroScriptWord}
           </span>
           {SITE_CONFIG.heroHeadline}
         </h1>
 
-        <p className="mt-3.5 sm:mt-4 text-[13px] sm:text-[15px] text-secondary max-w-[560px] leading-relaxed">
+        <p className="mt-2.5 sm:mt-4 text-xs sm:text-[15px] text-secondary max-w-[310px] sm:max-w-[560px] leading-[1.6]">
           {SITE_CONFIG.heroSubcopy}
         </p>
 
         {/* Live Catalog Pulse Counters */}
-        <div className="mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-2">
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-hairline text-[11px] text-secondary">
-            <CheckCircle size={12} weight="fill" className="text-[var(--success)]" aria-hidden="true" />
-            <strong className="font-mono-code text-primary">{stats.completed}</strong> Completed
+        <div className="mt-3.5 sm:mt-5 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+          <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-[var(--bg-elevated)] border border-hairline text-[10px] sm:text-[11px] text-secondary">
+            <BookOpenText className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-accent" weight="fill" aria-hidden="true" />
+            <strong className="font-mono-code text-primary">{stats.guides}</strong> Setup Guides
           </span>
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-hairline text-[11px] text-secondary">
-            <ClockCountdown size={12} weight="fill" className="text-[var(--ongoing)]" aria-hidden="true" />
-            <strong className="font-mono-code text-primary">{stats.ongoing}</strong> Ongoing
+          <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-[var(--bg-elevated)] border border-hairline text-[10px] sm:text-[11px] text-secondary">
+            <FolderOpen className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[var(--success)]" weight="fill" aria-hidden="true" />
+            <strong className="font-mono-code text-primary">{stats.freeProjects}</strong> Free Projects
           </span>
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-hairline text-[11px] text-secondary">
-            <BookOpenText size={12} weight="fill" className="text-accent" aria-hidden="true" />
-            <strong className="font-mono-code text-primary">{stats.guides}</strong> Guides
+          <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-[var(--bg-elevated)] border border-hairline text-[10px] sm:text-[11px] text-secondary">
+            <ShoppingBagOpen className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-accent" weight="fill" aria-hidden="true" />
+            <strong className="font-mono-code text-primary">{stats.paidProjects}</strong> Paid Projects
           </span>
         </div>
 
         {/* Compact CTA Pair */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+        <div className="mt-4.5 sm:mt-6 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
           <button
             type="button"
             onClick={onExploreClick}
-            className="inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-4 sm:px-5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-xs sm:text-[13px] font-semibold shadow-[0_10px_24px_-8px_rgba(194,65,12,0.5)] transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 h-8 sm:h-10 px-3.5 sm:px-5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-[11px] sm:text-[13px] font-semibold shadow-[0_8px_20px_-8px_rgba(194,65,12,0.5)] transition-colors cursor-pointer"
           >
             <span>Browse Projects</span>
-            <ArrowDown size={14} weight="bold" aria-hidden="true" />
+            <ArrowDown className="w-3 h-3 sm:w-3.5 sm:h-3.5" weight="bold" aria-hidden="true" />
           </button>
 
           <a
             href={SITE_CONFIG.instagramUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-4 sm:px-5 rounded-full bg-[var(--bg-elevated)] hover:bg-[var(--surface-muted)] text-primary border border-[var(--border-strong)] text-xs sm:text-[13px] font-medium transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 h-8 sm:h-10 px-3.5 sm:px-5 rounded-full bg-[var(--bg-elevated)] hover:bg-[var(--surface-muted)] text-primary border border-[var(--border-strong)] text-[11px] sm:text-[13px] font-medium transition-colors"
           >
-            <InstagramLogo size={15} weight="bold" className="text-accent" aria-hidden="true" />
+            <InstagramLogo className="w-3.5 h-3.5 sm:w-[15px] sm:h-[15px] text-accent" weight="bold" aria-hidden="true" />
             <span>{SITE_CONFIG.handle}</span>
           </a>
         </div>

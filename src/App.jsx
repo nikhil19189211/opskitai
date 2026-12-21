@@ -7,7 +7,7 @@ import {
   useDeferredValue,
   useCallback,
 } from 'react';
-import { Stack, MagnifyingGlass, Sparkle, CheckCircle } from '@phosphor-icons/react';
+import { Stack, MagnifyingGlass, Sparkle, CheckCircle, EnvelopeSimple, X } from '@phosphor-icons/react';
 import { CATALOG_ITEMS, CATEGORIES } from './data/catalog';
 import {
   getInitialCurrencyState,
@@ -23,19 +23,24 @@ import ReelStrip from './components/ReelStrip';
 import CatalogCard from './components/CatalogCard';
 import ItemDetailPage from './components/ItemDetailPage';
 import CheckoutModal from './components/CheckoutModal';
-import VaultDrawer from './components/VaultDrawer';
-import TokenRecovery from './components/TokenRecovery';
 import Footer from './components/Footer';
 
-const VAULT_STORAGE_KEY = 'opskitai_vault_entries_v1';
+function getPaymentBannerFromLocation() {
+  if (typeof window === 'undefined') return null;
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashQueryIndex = window.location.hash.indexOf('?');
+  const hashParams =
+    hashQueryIndex >= 0
+      ? new URLSearchParams(window.location.hash.slice(hashQueryIndex + 1))
+      : null;
 
-function loadSavedVault() {
-  try {
-    const raw = localStorage.getItem(VAULT_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
+  const status = searchParams.get('payment') || hashParams?.get('payment');
+  if (status !== 'success') return null;
+
+  return {
+    itemTitle: searchParams.get('item') || hashParams?.get('item') || '',
+    orderId: searchParams.get('order') || hashParams?.get('order') || '',
+  };
 }
 
 function getItemIdFromLocation() {
@@ -53,9 +58,8 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const deferredSearch = useDeferredValue(searchQuery);
 
-  const [vaultEntries, setVaultEntries] = useState(loadSavedVault);
-  const [vaultOpen, setVaultOpen] = useState(false);
   const [checkoutModalItem, setCheckoutModalItem] = useState(null);
+  const [paymentBanner, setPaymentBanner] = useState(getPaymentBannerFromLocation);
   const [toastMsg, setToastMsg] = useState('');
 
   const searchInputRef = useRef(null);
@@ -115,14 +119,6 @@ export default function App() {
     }
   }, [activeItemId, activeDetailItem]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify(vaultEntries));
-    } catch {
-      // Ignore storage failures
-    }
-  }, [vaultEntries]);
-
   const navigateToItem = useCallback((itemId) => {
     window.location.hash = `/item/${encodeURIComponent(itemId)}`;
     setActiveItemId(itemId);
@@ -152,10 +148,6 @@ export default function App() {
   useLayoutEffect(() => {
     if (activeItemId) return;
     updatePill();
-    const activeBtn = tabRefs.current[activeCategory];
-    if (activeBtn && window.innerWidth < 1024) {
-      activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    }
   }, [activeCategory, activeItemId, updatePill]);
 
   useEffect(() => {
@@ -174,35 +166,25 @@ export default function App() {
 
   const stats = useMemo(() => {
     return {
-      completed: CATALOG_ITEMS.filter((i) => i.status === 'completed').length,
-      ongoing: CATALOG_ITEMS.filter((i) => i.status === 'ongoing').length,
-      guides: CATALOG_ITEMS.filter((i) => Boolean(i.guide)).length,
+      guides: CATALOG_ITEMS.filter((i) => i.category === 'Setup Guides').length,
+      freeProjects: CATALOG_ITEMS.filter((i) => i.category === 'Free Project').length,
+      paidProjects: CATALOG_ITEMS.filter((i) => i.category === 'Paid Project').length,
     };
   }, []);
 
   const filteredItems = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
     return CATALOG_ITEMS.filter((item) => {
-      let matchesCat = true;
-      if (activeCategory === 'Completed') {
-        matchesCat = item.status === 'completed';
-      } else if (activeCategory === 'Ongoing') {
-        matchesCat = item.status === 'ongoing';
-      } else if (activeCategory !== 'All') {
-        matchesCat = item.category === activeCategory;
-      }
-
+      const matchesCat = activeCategory === 'All' || item.category === activeCategory;
       if (!matchesCat) return false;
       if (!q) return true;
 
-      const haystack = [item.title, item.summary, item.category, item.status, ...item.stack]
+      const haystack = [item.title, item.summary, item.category, ...item.stack]
         .join(' ')
         .toLowerCase();
       return haystack.includes(q);
     });
   }, [activeCategory, deferredSearch]);
-
-  const unlockedIds = useMemo(() => new Set(vaultEntries.map((e) => e.id)), [vaultEntries]);
 
   function handleSelectCurrency(code) {
     saveCurrencyOverride(code);
@@ -224,80 +206,85 @@ export default function App() {
     });
   }
 
-  function unlockItemInVault(item, token, email = '', paidLabel = 'Free') {
-    setVaultEntries((prev) => {
-      const next = {
-        id: item.id,
-        title: item.title,
-        archiveName: item.archiveName,
-        fileSize: item.fileSize,
-        downloadUrl: item.downloadUrl || '',
-        receiptToken: token,
-        email,
-        paidLabel,
-        unlockedAt: new Date().toISOString(),
-      };
-      const existingIdx = prev.findIndex((p) => p.id === item.id);
-      if (existingIdx >= 0) {
-        const copy = [...prev];
-        copy[existingIdx] = next;
-        return copy;
-      }
-      return [next, ...prev];
-    });
-  }
-
-  function triggerBundleDownload(entry) {
-    const safeUrl = getSafeExternalUrl(entry.downloadUrl);
+  function triggerFreeDownload(item) {
+    const safeUrl = getSafeExternalUrl(item.downloadUrl);
     if (safeUrl) {
       window.open(safeUrl, '_blank', 'noopener,noreferrer');
-      showToast(`Starting download: ${entry.archiveName}`);
+      showToast(`Starting download: ${item.archiveName}`);
       return;
     }
 
-    const catalogItem = CATALOG_ITEMS.find((i) => i.id === entry.id);
     const lines = [
-      `OpsKitAI (@opskitai) — Resource Bundle Manifest`,
+      `OpsKitAI (@opskitai) — Resource & Setup Playbook`,
       `================================================`,
-      `Project: ${entry.title}`,
-      `Archive: ${entry.archiveName} (${entry.fileSize})`,
-      `Receipt Token: ${entry.receiptToken}`,
+      `Title: ${item.title}`,
+      `Archive: ${item.archiveName} (${item.fileSize})`,
       ``,
       `Summary:`,
-      `${catalogItem?.summary || ''}`,
+      `${item.summary || ''}`,
       ``,
-      `Folder Structure:`,
-      ...(catalogItem?.fileTree || []),
-      ``,
-      `Setup Steps:`,
-      ...(catalogItem?.guide?.steps || []).map(
-        (s) => `- ${s.title}\n  ${s.note || ''}\n  $ ${s.command || ''}`
-      ),
-      ``,
+      ...(item.overview?.length ? [`Overview:`, ...item.overview, ``] : []),
+      ...(item.highlights?.length
+        ? [`Highlights:`, ...item.highlights.map((h) => `* ${h}`), ``]
+        : []),
+      ...(item.fileTree?.length ? [`Folder Structure:`, ...item.fileTree, ``] : []),
+      ...(item.guide?.steps?.length
+        ? [
+            `Setup Steps:`,
+            ...item.guide.steps.map(
+              (s) => `- ${s.title}\n  ${s.note || ''}${s.command ? `\n${s.command}` : ''}`
+            ),
+            ``,
+          ]
+        : []),
+      ...(item.prompts?.length
+        ? [
+            `Copy-Paste Prompts & Code:`,
+            ...item.prompts.map((p) => `--- ${p.title} ---\n${p.content}\n`),
+          ]
+        : []),
+      ...(item.tables?.length
+        ? [
+            `Reference Tables:`,
+            ...item.tables.map(
+              (t) =>
+                `[${t.title}]\n${t.headers.join(' | ')}\n${t.rows.map((r) => r.join(' | ')).join('\n')}\n`
+            ),
+          ]
+        : []),
+      ...(item.checklists?.length
+        ? [
+            `Checklists & Rules:`,
+            ...item.checklists.map(
+              (c) => `[${c.title}]\n${c.items.map((x) => `- ${x}`).join('\n')}\n`
+            ),
+          ]
+        : []),
+      ...(item.links?.length
+        ? [`Official Links:`, ...item.links.map((l) => `- ${l.label}: ${l.url}`), ``]
+        : []),
       `Note: Attach your hosted .zip URL via 'downloadUrl' in src/data/catalog.js.`,
     ];
+
+    const downloadFilename = item.archiveName?.endsWith('.txt')
+      ? item.archiveName
+      : `${item.id}-playbook.txt`;
 
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${entry.id}-manifest.txt`;
+    a.download = downloadFilename;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    showToast(`Downloaded manifest for ${entry.title}`);
+    showToast(`Downloading ${downloadFilename}`);
   }
 
   function handleBuyOrDownload(item) {
     if (item.pricingType === 'free') {
-      const token = `FREE-${item.id.slice(0, 6).toUpperCase()}-${Date.now()
-        .toString(36)
-        .slice(-4)
-        .toUpperCase()}`;
-      unlockItemInVault(item, token, '', 'Free');
-      setVaultOpen(true);
-      showToast(`${item.title} added to Vault`);
+      triggerFreeDownload(item);
       return;
     }
     setCheckoutModalItem(item);
@@ -315,27 +302,12 @@ export default function App() {
     }
   }
 
-  function handleRecoverToken(cleanedToken) {
-    const existing = vaultEntries.find((e) => e.receiptToken === cleanedToken);
-    if (existing) {
-      setVaultOpen(true);
-      showToast(`Recovered ${existing.title}`);
-      return { ok: true };
-    }
-    return {
-      ok: false,
-      message: 'Token not found in this browser vault. Connect a backend verifier to recover across devices.',
-    };
-  }
-
   return (
     <div className="min-h-dvh flex flex-col">
       <Header
         currencyState={currencyState}
         onSelectCurrency={handleSelectCurrency}
         onResetAutoCurrency={handleResetAutoCurrency}
-        vaultCount={vaultEntries.length}
-        onOpenVault={() => setVaultOpen(true)}
         onFocusSearch={() => {
           navigateHome();
           setTimeout(() => {
@@ -351,15 +323,35 @@ export default function App() {
       />
 
       <main className="flex-1">
+        {paymentBanner && (
+          <div className="pt-4 px-4 sm:px-6 lg:px-8">
+            <div className="max-w-[1260px] mx-auto surface-card rounded-2xl px-4 py-3 flex items-center justify-between gap-3 border border-[var(--success)]/30 bg-[var(--success-soft)]/50">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <EnvelopeSimple className="w-4 h-4 text-[var(--success)] shrink-0" weight="bold" aria-hidden="true" />
+                <p className="text-[11px] sm:text-xs text-primary">
+                  Payment confirmed{paymentBanner.itemTitle ? ` for ${paymentBanner.itemTitle}` : ''}. Check your email for your download link
+                  {paymentBanner.orderId ? ` (Order ID: ${paymentBanner.orderId})` : ''}.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPaymentBanner(null)}
+                aria-label="Dismiss payment notice"
+                className="w-6 h-6 rounded-full hover:bg-black/10 inline-flex items-center justify-center text-secondary shrink-0 cursor-pointer"
+              >
+                <X size={12} weight="bold" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {activeItemId ? (
           <ItemDetailPage
             item={activeDetailItem}
             currencyCode={currencyState.code}
-            isUnlocked={Boolean(activeDetailItem && unlockedIds.has(activeDetailItem.id))}
             onBack={navigateHome}
             onSelectItem={navigateToItem}
             onBuyOrDownload={handleBuyOrDownload}
-            onOpenVault={() => setVaultOpen(true)}
             onNotify={showToast}
           />
         ) : (
@@ -371,35 +363,35 @@ export default function App() {
               }}
             />
 
-            <ReelStrip onSelectHighlight={handleSelectHighlight} />
+            <ReelStrip onSelectHighlight={handleSelectHighlight} onOpenGuide={navigateToItem} />
 
             {/* Main Catalog Section */}
             <section
               id="projectsSection"
-              className="relative pt-8 pb-8 sm:pt-12 sm:pb-12 px-4 sm:px-6 lg:px-8"
+              className="relative pt-5 pb-6 sm:pt-12 sm:pb-12 px-4 sm:px-6 lg:px-8"
             >
               <div className="max-w-[1260px] mx-auto">
                 {/* Section Title Pill & Count */}
-                <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
-                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--text-primary)] text-[var(--bg-elevated)] shadow-sm max-w-full">
-                    <Stack size={15} weight="bold" className="text-[#FB923C] shrink-0" aria-hidden="true" />
-                    <h2 className="font-display text-sm sm:text-base font-bold tracking-[-0.02em] truncate">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-[var(--text-primary)] text-[var(--bg-elevated)] shadow-sm max-w-full">
+                    <Stack className="w-3.5 h-3.5 sm:w-[15px] sm:h-[15px] text-[#FB923C] shrink-0" weight="bold" aria-hidden="true" />
+                    <h2 className="font-display text-xs sm:text-base font-bold tracking-[-0.02em] truncate">
                       Resources, Guides &amp; Projects
                     </h2>
                   </div>
 
-                  <div className="font-mono-code tabular-nums text-[11px] text-muted shrink-0">
+                  <div className="font-mono-code tabular-nums text-[10px] sm:text-[11px] text-muted shrink-0">
                     {filteredItems.length} {filteredItems.length === 1 ? 'item' : 'items'}
                   </div>
                 </div>
 
                 {/* Sleek Filter & Search Toolbar */}
-                <div className="surface-card rounded-2xl lg:rounded-full p-1.5 sm:p-2 mb-7 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+                <div className="surface-card rounded-2xl lg:rounded-full p-2 mb-5 sm:mb-7 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
                   <div
                     ref={filterBarRef}
                     role="tablist"
-                    aria-label="Filter catalog by category or build status"
-                    className="relative flex flex-nowrap lg:flex-wrap items-center gap-1 overflow-x-auto lg:overflow-visible no-scrollbar touch-pan-x pb-0.5 lg:pb-0"
+                    aria-label="Filter catalog by category"
+                    className="relative flex flex-wrap items-center gap-1.5"
                   >
                     <span
                       aria-hidden="true"
@@ -424,8 +416,10 @@ export default function App() {
                           role="tab"
                           aria-selected={isActive}
                           onClick={() => setActiveCategory(category)}
-                          className={`filter-tab relative z-10 h-8 px-3 text-[11px] sm:text-xs whitespace-nowrap cursor-pointer shrink-0 ${
-                            isActive ? 'active' : ''
+                          className={`filter-tab relative z-10 h-7 sm:h-8 px-2.5 sm:px-3 text-[11px] sm:text-xs whitespace-nowrap cursor-pointer shrink-0 border ${
+                            isActive
+                              ? 'active border-transparent'
+                              : 'bg-[var(--bg)]/70 border-hairline sm:bg-transparent sm:border-transparent'
                           }`}
                         >
                           {category}
@@ -436,9 +430,8 @@ export default function App() {
 
                   <div className="relative w-full lg:w-60 shrink-0">
                     <MagnifyingGlass
-                      size={14}
+                      className="w-3.5 h-3.5 text-accent/80 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                       weight="bold"
-                      className="text-accent/80 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                       aria-hidden="true"
                     />
                     <input
@@ -448,34 +441,36 @@ export default function App() {
                       onChange={(e) => setSearchQuery(e.target.value)}
                       aria-label="Search projects, stack, or setup guides"
                       placeholder="Search stack or guide..."
-                      className="field-input w-full h-9 sm:h-8 pl-8.5 pr-3.5 rounded-full text-base sm:text-xs"
+                      className="field-input w-full h-8 pl-8 pr-3 rounded-full text-xs"
                     />
                   </div>
                 </div>
 
                 {/* Spacious Catalog Grid */}
                 {filteredItems.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-7">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-7">
                     {filteredItems.map((item) => (
                       <CatalogCard
                         key={item.id}
                         item={item}
                         currencyCode={currencyState.code}
-                        isUnlocked={unlockedIds.has(item.id)}
                         onOpenDetail={navigateToItem}
                         onBuyOrDownload={handleBuyOrDownload}
-                        onOpenVault={() => setVaultOpen(true)}
                       />
                     ))}
                   </div>
                 ) : (
-                  <div className="surface-card rounded-[20px] p-8 text-center max-w-md mx-auto">
-                    <Sparkle size={24} weight="duotone" className="text-accent mx-auto mb-2" aria-hidden="true" />
-                    <h3 className="font-display font-bold text-sm text-primary">
-                      No matching projects or guides
+                  <div className="surface-card rounded-[16px] sm:rounded-[20px] p-6 sm:p-8 text-center max-w-md mx-auto">
+                    <Sparkle className="w-5 h-5 sm:w-6 sm:h-6 text-accent mx-auto mb-2" weight="duotone" aria-hidden="true" />
+                    <h3 className="font-display font-bold text-xs sm:text-sm text-primary">
+                      {!searchQuery && activeCategory !== 'All'
+                        ? `No ${activeCategory} added yet`
+                        : 'No matching projects or guides'}
                     </h3>
-                    <p className="mt-1 text-xs text-secondary">
-                      Try clearing your search or switching back to All categories.
+                    <p className="mt-1 text-[11px] sm:text-xs text-secondary">
+                      {!searchQuery && activeCategory !== 'All'
+                        ? 'New drops are added regularly — check back soon or view All items.'
+                        : 'Try clearing your search or switching back to All categories.'}
                     </p>
                     <button
                       type="button"
@@ -483,16 +478,14 @@ export default function App() {
                         setActiveCategory('All');
                         setSearchQuery('');
                       }}
-                      className="mt-3.5 inline-flex items-center h-8 px-4 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-xs font-semibold cursor-pointer"
+                      className="mt-3 inline-flex items-center h-7 sm:h-8 px-3.5 sm:px-4 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-[11px] sm:text-xs font-semibold cursor-pointer"
                     >
-                      Reset Filters
+                      {!searchQuery && activeCategory !== 'All' ? 'View All Items' : 'Reset Filters'}
                     </button>
                   </div>
                 )}
               </div>
             </section>
-
-            <TokenRecovery onRecoverToken={handleRecoverToken} />
           </>
         )}
       </main>
@@ -503,29 +496,7 @@ export default function App() {
         item={checkoutModalItem}
         currencyCode={currencyState.code}
         onClose={() => setCheckoutModalItem(null)}
-        onSuccessUnlock={(item, token, email, paidLabel) => {
-          unlockItemInVault(item, token, email, paidLabel);
-          showToast(`${item.title} unlocked in Vault`);
-        }}
-      />
-
-      <VaultDrawer
-        open={vaultOpen}
-        entries={vaultEntries}
-        onClose={() => setVaultOpen(false)}
-        onDownloadEntry={triggerBundleDownload}
-        onCopyToken={async (token) => {
-          try {
-            await navigator.clipboard.writeText(token);
-            showToast('Receipt token copied');
-          } catch {
-            showToast('Copy failed');
-          }
-        }}
-        onRemoveEntry={(id) => {
-          setVaultEntries((prev) => prev.filter((e) => e.id !== id));
-          showToast('Removed from Vault');
-        }}
+        onNotify={showToast}
       />
 
       {/* Live Toast */}

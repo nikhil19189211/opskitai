@@ -1,0 +1,1237 @@
+/**
+ * Complete Setup Guides published by @opskitai.
+ * Each entry renders its full dedicated page at `#/item/<id>` with overview,
+ * step-by-step setup, copy-paste prompts/code, reference tables, checklists, and links.
+ */
+
+export const PDF_SETUP_GUIDES = [
+  {
+    id: 'open-ultron-guide',
+    title: 'Open Ultron: Free Local PC Voice AI Guide',
+    category: 'Setup Guides',
+    status: 'completed',
+    pricingType: 'free',
+    priceInr: 0,
+    priceUsd: 0,
+    version: 'OpenJarvis',
+    updatedAt: 'Dec 2026',
+    license: 'Open Source (@opskitai Guide)',
+    archiveName: 'OpsKitAI-OpenUltron-Setup-Guide.txt',
+    fileSize: '2-Page Playbook',
+    summary:
+      "Say 'Ultron' and it answers out loud: controls desktop apps, checks Google Calendar, drafts Gmail, and sees your screen locally—built on Stanford OpenJarvis with free API tier + offline Ollama fallback.",
+    overview: [
+      'Open Ultron brings a floating neural orb, offline wake-word detection, faster-whisper speech-to-text, neural TTS, and local screen vision directly to your Windows 10/11 PC (with server/HUD support on Mac & Linux).',
+      'Use a free-tier cloud API key (NVIDIA Nemotron or OpenRouter) for near-instant reasoning while online, and automatically fall back to local Ollama (qwen3.5:2b) when Wi-Fi is off.',
+    ],
+    stack: ['OpenJarvis', 'Python 3.11+', 'Ollama', 'Node.js 22+'],
+    highlights: [
+      "Offline 'Ultron' wake word + floating neural orb and /ultron HUD",
+      'Local screen vision ("What\'s on my screen?") — screenshots never leave your PC',
+      'Pause-and-confirm safety gate before risky actions like sending Gmail or shutting down',
+    ],
+    deliverables: [
+      { label: 'No-Coding Claude Code / Codex Prompt', detail: 'Auto-installs Python, HUD frontend & Ollama model' },
+      { label: 'Manual PowerShell / Terminal Block', detail: 'Exact uv sync + npm + ollama pull commands' },
+      { label: 'Cloud Free Tier vs Offline Guide', detail: 'NVIDIA Nemotron / OpenRouter + qwen3.5:2b fallback' },
+    ],
+    tables: [
+      {
+        title: 'Official Repo & System Requirements',
+        headers: ['Component', 'Exact Requirement / Link', 'Notes'],
+        rows: [
+          ['Open Ultron GitHub', 'https://github.com/codeWithNitish01/OpenUltron', 'Voice + Orb + HUD built on open-jarvis/OpenJarvis'],
+          ['OS & Hardware', 'Windows 10/11 + Microphone', 'Windows needed for desktop orb/PC control; server/HUD run on Mac/Linux'],
+          ['Runtime Stack', 'Python 3.11–3.13, uv, Node.js 22+', 'Optional Rust only for --group desktop-native speedups'],
+          ['Local LLM / Vision', 'Ollama (ollama.com/download) + qwen3.5:2b', 'Offline fallback (~2–3s/reply) & local screen vision'],
+        ],
+      },
+      {
+        title: 'Free API Key vs Offline Mode',
+        headers: ['Mode', 'Latency / Cost', 'How It Works'],
+        rows: [
+          ['Free Cloud API Key (Fastest)', 'Near-instant · ₹0 free tier', 'Use NVIDIA Nemotron or OpenRouter free key in .env / cloud-keys.env; screen vision stays local'],
+          ['No-Internet Offline Mode', '~2–3s/reply · ₹0 offline', 'Works with Wi-Fi off via local Ollama qwen3.5:2b; ideal for privacy-first local tasks'],
+        ],
+      },
+    ],
+    prompts: [
+      {
+        title: 'No-Coding Setup Prompt (Claude Code / Codex)',
+        badge: 'PASTE IN CLAUDE CODE / CODEX',
+        content: `Install and configure Open Ultron on my PC without me writing code:
+
+1. Check prerequisites on my machine: Python (3.11–3.13), uv, Node.js 22+, Ollama, and Rust (optional).
+2. Clone https://github.com/codeWithNitish01/OpenUltron.git and read its README for exact launch scripts.
+3. Install Python + frontend packages:
+   - Run: uv sync --extra desktop --extra voice --extra browser (include --group desktop-native only if Rust is installed).
+   - Run: cd frontend && npm install && cd ..
+4. Set up Ollama and pull qwen3.5:2b for offline local fallback & screen vision.
+5. Guide me to add ONE free API key (NVIDIA Nemotron or OpenRouter) into .env / cloud-keys.env safely—never hardcode keys.
+6. Start Open Ultron, verify the 'Ultron' wake word + microphone, and confirm risky actions (sending email / shutdown) ask for 'yes' first.`,
+      },
+    ],
+    checklists: [
+      {
+        title: 'Safety & Catch Notes',
+        tone: 'warning',
+        items: [
+          "Risky actions—like sending a Gmail email or shutting down your PC—pause and wait until you explicitly say 'yes'.",
+          'Offline small models reply slower (~2–3s) than free cloud APIs.',
+          'Native floating orb and PC control features require Windows 10/11 + a working microphone.',
+        ],
+      },
+    ],
+    links: [
+      { label: 'OpenUltron GitHub Repo', url: 'https://github.com/codeWithNitish01/OpenUltron' },
+      { label: 'Ollama Download', url: 'https://ollama.com/download' },
+    ],
+    demoUrl: 'https://www.instagram.com/reel/Dg4ZL28u0sQ/',
+    fileTree: [
+      'OpenUltron/',
+      '├── backend / uv pyproject.toml',
+      '├── frontend/ (HUD & neural orb)',
+      '├── .env / cloud-keys.env',
+      '└── README.md',
+    ],
+    guide: {
+      duration: '8 min setup',
+      prerequisites: ['Windows 10/11 + Mic', 'Python 3.11–3.13 + uv', 'Node.js 22+', 'Ollama'],
+      steps: [
+        {
+          title: '1. Clone Open Ultron (built on Stanford OpenJarvis)',
+          note: 'Downloads the official repository to your local machine.',
+          command: 'git clone https://github.com/codeWithNitish01/OpenUltron.git && cd OpenUltron',
+        },
+        {
+          title: '2. Install Python dependencies with uv',
+          note: 'Drop --group desktop-native if Rust is not installed on your system.',
+          command: 'uv sync --extra desktop --extra voice --extra browser --group desktop-native',
+        },
+        {
+          title: '3. Install HUD frontend packages',
+          note: 'Installs the frontend dependencies for the floating orb and /ultron HUD.',
+          command: 'cd frontend && npm install && cd ..',
+        },
+        {
+          title: '4. Pull local Ollama model for offline fallback & vision',
+          note: 'Powers private local screen vision and offline Wi-Fi-free replies.',
+          command: 'ollama pull qwen3.5:2b',
+        },
+      ],
+    },
+  },
+  {
+    id: 'crazygames-ai-game-guide',
+    title: 'AI Web Game to CrazyGames Ad Revenue Guide',
+    category: 'Setup Guides',
+    status: 'completed',
+    pricingType: 'free',
+    priceInr: 0,
+    priceUsd: 0,
+    version: 'SDK v3',
+    updatedAt: 'Dec 2026',
+    license: 'Open Playbook (@opskitai)',
+    archiveName: 'OpsKitAI-CrazyGames-SDKv3-Guide.txt',
+    fileSize: '2-Page Playbook',
+    summary:
+      'Generate a playable HTML5 Canvas arcade game with free Claude or OpenCode, upload your ZIP cleanly to developer.crazygames.com, pass Basic Launch QA, and enable CrazyGames SDK v3 ad revenue share.',
+    overview: [
+      'A complete 4-step publishing workflow to go from a prompt in free Claude or OpenCode to a live HTML5 game earning ad revenue share on CrazyGames—without writing manual ad integration boilerplate.',
+      'Includes the exact QA-ready game generation prompt, proved CrazyGames SDK v3 midgame/rewarded snippet, upload ZIP limits, and the 3 mandatory checks that prevent instant QA rejection.',
+    ],
+    stack: ['HTML5 Canvas', 'CrazyGames SDK v3', 'Claude Free', 'OpenCode'],
+    highlights: [
+      'Relative-path single ZIP structure with delta-time 60Hz/144Hz physics',
+      'Exact SDK v3 init, gameplayStart/Stop, audio mute & adError handlers',
+      'Hard upload limits & 3-format cover art QA checklist (Landscape, Portrait, Square)',
+    ],
+    deliverables: [
+      { label: 'Copy-Paste AI Game Prompt', detail: 'Generates QA-ready index.html + game.js' },
+      { label: 'CrazyGames SDK v3 Snippet', detail: 'Init, gameplay events & midgame ad wrapper' },
+      { label: 'QA & Upload Limits Spec', detail: 'ZIP caps, cover rules & anti-rejection checks' },
+    ],
+    tables: [
+      {
+        title: 'CrazyGames Launch Phases',
+        headers: ['Phase', 'Requirements', 'Distribution & Ads'],
+        rows: [
+          ['1. Basic Launch', 'Basic SDK setup + initial QA check', 'Tested 7–21 days on limited audience (ads disabled)'],
+          ['2. Full Launch', 'Full SDK v3 (loading/gameplay events + mute) + Full QA', 'Global catalog release + Ad Revenue Share active'],
+        ],
+      },
+    ],
+    prompts: [
+      {
+        title: 'Copy-Paste AI Prompt (Claude Free / OpenCode)',
+        badge: 'HTML5 + SDK V3',
+        content: `Build a fun, addictive, family-friendly (PEGI 12) HTML5 Canvas arcade game in index.html + game.js using relative paths only (<= 20MB total).
+1. Use requestAnimationFrame delta-time so physics run identically on 60Hz and 144Hz monitors, and support both desktop keyboard/mouse and mobile touch.
+2. Include https://sdk.crazygames.com/crazygames-sdk-v3.js in <head>, await window.CrazyGames.SDK.init() on load with safe local fallback.
+3. Fire SDK.game.loadingStart/Stop(), gameplayStart/Stop(), addSettingsChangeListener (muteAudio), and wrap midgame/rewarded ads with audio mute + pause in adStarted and unmute + resume in both adFinished and adError.
+4. Also write a clean game title, controls description, and 3 image generation prompts for Landscape, Portrait, and Square cover art (game title only, zero extra promo badges).`,
+      },
+      {
+        title: 'Proved Working CrazyGames SDK v3 Snippet',
+        badge: 'INDEX.HTML + GAME.JS',
+        content: `<!-- index.html <head> -->
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+
+// game.js (init + gameplay + midgame ad)
+await window.CrazyGames.SDK.init();
+window.CrazyGames.SDK.game.gameplayStart();
+
+window.CrazyGames.SDK.ad.requestAd("midgame", {
+  adStarted: () => { pauseGame(); muteAudio(true); },
+  adFinished: () => { muteAudio(false); resumeGame(); },
+  adError: (err) => { muteAudio(false); resumeGame(); }
+});`,
+      },
+    ],
+    checklists: [
+      {
+        title: 'ZIP Build, Path Limits & Cover Art QA Checklist',
+        tone: 'default',
+        items: [
+          'Max total zip <= 250MB | Max <= 1,500 files.',
+          'Initial load <= 50MB (<= 20MB for mobile homepage).',
+          'Relative paths ONLY (never /assets/... leading slash).',
+          'Test locally on localhost/127.0.0.1 SDK preview first.',
+          "Upload Landscape + Portrait + Square covers + 15–20s video; NO borders, store badges, or text like 'New' / 'Play Now'.",
+          'Land directly in fast onboarding/gameplay + English UI, and handle adError/adblock cleanly without freezing.',
+        ],
+      },
+      {
+        title: 'Avoid Instant QA Rejection (3 Mandatory Checks)',
+        tone: 'warning',
+        items: [
+          'Always trigger requestAd() directly from a user click/level-end transition and unmute + resume inside BOTH adFinished and adError (unfilled ads fire adError).',
+          'Never grant a rewarded-ad bonus inside adError.',
+          'Keep page scroll disabled (overflow: hidden) so Space/Arrow keys never scroll the CrazyGames iframe.',
+        ],
+      },
+    ],
+    links: [{ label: 'CrazyGames Developer Portal', url: 'https://developer.crazygames.com' }],
+    demoUrl: 'https://www.instagram.com/reel/DhIIW9sOlZL/',
+    fileTree: [
+      'crazygames-html5-game/',
+      '├── index.html (with crazygames-sdk-v3.js)',
+      '├── game.js (delta-time loop + SDK events)',
+      '├── style.css (overflow: hidden)',
+      '└── covers/ (landscape, portrait, square + 15-20s clip)',
+    ],
+    guide: {
+      duration: '30 min build',
+      prerequisites: ['Free Claude or OpenCode', 'CrazyGames Developer account', 'Local static server'],
+      steps: [
+        {
+          title: 'Step 01 // Build HTML5 Game with Free Claude or OpenCode',
+          note: 'Paste the prompt below to generate index.html + game.js with relative paths, responsive controls, and delta-time physics.',
+        },
+        {
+          title: 'Step 02 // Test locally with localhost preview',
+          note: 'Verify SDK v3 hooks, mute toggle, and overflow:hidden before zipping.',
+          command: 'npx serve .',
+        },
+        {
+          title: 'Step 03 // Register at developer.crazygames.com & Upload ZIP',
+          note: 'Upload your zip bundle, title, controls description, 3 cover formats (Landscape, Portrait, Square), and a 15–20s preview clip.',
+        },
+        {
+          title: 'Step 04 // Pass Basic Launch (7–21 Days) → Enable Full Launch Ads',
+          note: 'Once Basic Launch metrics pass QA, Full Launch opens global distribution and SDK v3 midgame/rewarded ad revenue share.',
+        },
+      ],
+    },
+  },
+  {
+    id: 'n8n-gym-manager-guide',
+    title: 'n8n Gym Manager Automation: Complete 9-Chapter Guide',
+    category: 'Setup Guides',
+    status: 'completed',
+    pricingType: 'free',
+    priceInr: 0,
+    priceUsd: 0,
+    version: '9 Chapters',
+    updatedAt: 'Dec 20, 2026',
+    license: 'Open Playbook (@opskitai)',
+    archiveName: 'OpsKitAI-n8n-Gym-Manager-Guide.txt',
+    fileSize: '11-Page Ebook',
+    summary:
+      'Google Sheet, WhatsApp reminders, Razorpay payment tracking, aur daily owner report: ek gym ke liye poora n8n workflow system step by step, plus 9 chapters, copy-paste JS code & client proposal playbook.',
+    overview: [
+      'Is 9-chapter playbook ka goal simple hai: n8n + Google Sheets + WhatsApp Business Cloud API (+ optional Razorpay Payment Links) ko jodkar ek working Gym Manager Automation build karna aur gym owners ko ₹10,000–₹15,000 setup service ke roop mein demo aur pitch karna.',
+      'System 4 clean workflows mein split hai: (1) New Member Entry form → Google Sheet, (2) Daily 9 AM Expiry Reminder via approved WhatsApp Utility template, (3) Razorpay payment_link.paid webhook with HMAC SHA256 verification + idempotency, aur (4) Daily Active/Expired/Pending Owner Report.',
+    ],
+    stack: ['n8n', 'Google Sheets', 'WhatsApp Cloud API', 'Razorpay Webhooks'],
+    highlights: [
+      '12-column Google Sheet database schema + 4 live Dashboard tab formulas',
+      'Guarded copy-paste JavaScript for month-end dates (31 Jan + 1m = 28 Feb) & idempotency',
+      'Razorpay x-razorpay-signature HMAC SHA256 verification + Manual Cash/UPI alternative',
+      'Includes 10-minute live demo flow, client proposal template, 12-point go-live checklist & 4-week plan',
+    ],
+    deliverables: [
+      { label: 'Chapters 1–3: Architecture & Sheet Schema', detail: '12 exact column names, plain-text date rules & formulas' },
+      { label: 'Chapters 4–7: All 4 n8n Workflows + JS Code', detail: 'Entry, Reminders, Razorpay HMAC & Daily Summary' },
+      { label: 'Chapters 8–9: QA, DPDP Privacy & Sales Pitch', detail: '5 edge cases, 10-min demo script & proposal template' },
+    ],
+    tables: [
+      {
+        title: 'Chapter 2: n8n Hosting & WhatsApp Sending Options',
+        headers: ['Tool / Option', 'Best For', 'Cost & Important Notes'],
+        rows: [
+          ['n8n Cloud Starter', 'Beginners avoiding server ops', '~€20/mo annual (€24 monthly), 2,500 executions/mo; 14-day free trial'],
+          ['n8n Cloud Pro', 'Multi-gym agencies', '~€50/mo annual (€60 monthly), 10,000 executions/mo'],
+          ['Self-Hosted Community', 'VPS users', 'Software free + low-cost VPS; backups & updates are your responsibility'],
+          ['WhatsApp Cloud API (Official)', 'Official n8n Send Template node', 'Needs Business verification & template approval; ~₹0.115 utility / ₹0.86 marketing (India approx.)'],
+          ['BSP (e.g., AiSensy)', 'Easier UI dashboard', 'BSP platform fee may apply on top of Meta rates'],
+          ['Unofficial Web Wrappers', 'Not recommended', 'Violates WhatsApp terms and risks number ban'],
+        ],
+      },
+      {
+        title: 'Chapter 3: Google Sheet Tab 1 — Members (12 Columns Exact Spelling)',
+        headers: ['Column', 'Purpose', 'Updated By'],
+        rows: [
+          ['member_id', 'Unique ID (e.g., GYM-001)', 'n8n (Workflow 1)'],
+          ['name', 'Member full name', 'n8n (Workflow 1)'],
+          ['phone', 'Country code + digits, e.g. 919876543210 (no + or spaces)', 'n8n (Workflow 1)'],
+          ['plan / plan_months / fee', 'Monthly/Quarterly/Half-yearly/Yearly · 1/3/6/12 · INR', 'n8n (Workflow 1)'],
+          ['start_date / expiry_date', 'Plain text YYYY-MM-DD (Format -> Number -> Plain text)', 'n8n (Workflow 1 & 3)'],
+          ['payment_status / last_payment_date', 'Pending or Paid · YYYY-MM-DD', 'n8n (Workflow 1 & 3)'],
+          ['last_reminder_date', 'Date last WhatsApp reminder sent (YYYY-MM-DD)', 'n8n (Workflow 2)'],
+          ['last_payment_ref', '12th column — Razorpay link_id for duplicate webhook idempotency', 'n8n (Workflow 3)'],
+        ],
+      },
+      {
+        title: 'Chapter 3: Google Sheet Tab 2 — Dashboard Formulas',
+        headers: ['Cell Label', 'Exact Google Sheets Formula (expiry_date=H, payment_status=I)'],
+        rows: [
+          ['Total members', '=COUNTA(Members!A2:A)'],
+          ['Active members', '=SUMPRODUCT((Members!H2:H<>"")*(Members!H2:H>=TEXT(TODAY(),"yyyy-mm-dd")))'],
+          ['Expired members', '=SUMPRODUCT((Members!H2:H<>"")*(Members!H2:H<TEXT(TODAY(),"yyyy-mm-dd")))'],
+          ['Pending payments', '=COUNTIF(Members!I2:I,"Pending")'],
+        ],
+      },
+      {
+        title: 'Chapter 8: Troubleshooting Matrix',
+        headers: ['Problem', 'Root Cause', 'Fix'],
+        rows: [
+          ['WhatsApp "invalid parameter"', 'Template variable order or count mismatch', 'Match {{1}}, {{2}} order exactly & keep fallback values'],
+          ['Reminder not sent', 'Phone has +/spaces or missing opt-in consent', 'Normalize phone in Workflow 1 code & verify consent checkbox'],
+          ['Schedule did not trigger', 'Workflow inactive or wrong timezone', 'Publish/activate workflow and set Asia/Kolkata timezone'],
+          ['Wrong Dashboard / Expiry', 'Dates not Plain text or month-end overflow', 'Set date columns to Plain text YYYY-MM-DD & use addMonths()'],
+        ],
+      },
+      {
+        title: '4-Week Execution & Quick Node Reference',
+        headers: ['Week / Task', 'n8n Node / Chapters', 'Critical Setting'],
+        rows: [
+          ['Week 1 · Setup', 'Chapters 2 & 3 (Accounts, Sheet, Meta)', 'Plain text YYYY-MM-DD dates + sample test rows'],
+          ['Week 2 · Entry & Remind', 'Form Trigger + Schedule + WhatsApp', 'Production URL bookmarked; Asia/Kolkata 9 AM; Continue on Fail ON'],
+          ['Week 3 · Payments & Report', 'Webhook + Crypto HMAC + Daily Report', 'Raw Body ON; payment_link.paid; Error Trigger linked on every flow'],
+          ['Week 4 · QA & Pitch', 'Chapters 8 & 9 (Edge cases + 5 gyms)', 'Test 31 Jan, duplicate phone, retry webhook; 10-min live demo'],
+        ],
+      },
+    ],
+    prompts: [
+      {
+        title: 'Sample CSV Test Rows (Chapter 3)',
+        badge: 'CSV TEST FIXTURE',
+        content: `member_id,name,phone,plan,plan_months,fee,start_date,expiry_date,payment_status,last_payment_date,last_reminder_date
+GYM-001,Rohit Kumar,919000000001,Monthly,1,1200,2026-11-01,2026-12-01,Paid,2026-11-01,
+GYM-002,Neha Singh,919000000002,Quarterly,3,3000,2026-09-10,2026-12-10,Paid,2026-09-10,
+GYM-003,Amit Verma,919000000003,Monthly,1,1200,2026-10-05,2026-11-05,Pending,,`,
+      },
+      {
+        title: 'Workflow 1 Code Node — New Member Entry (Guarded)',
+        badge: 'JAVASCRIPT · N8N',
+        content: `const planMonths = { 'Monthly': 1, 'Quarterly': 3, 'Half-yearly': 6, 'Yearly': 12 };
+
+function addMonths(isoDate, months) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const total = (m - 1) + months;
+  const ny = y + Math.floor(total / 12);
+  const nm = total % 12;
+  const lastDay = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate();
+  const nd = Math.min(d, lastDay);
+  return ny + '-' + String(nm + 1).padStart(2, '0') + '-' + String(nd).padStart(2, '0');
+}
+
+return $input.all().map(item => {
+  const f = item.json;
+  let phone = String(f['Phone'] || '').replace(/\\D/g, '');
+  if (phone.length === 10) phone = '91' + phone;
+  const months = planMonths[f['Plan']] || 1;
+  const fallbackToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const rawStart = String(f['Start Date'] || fallbackToday).slice(0, 10);
+  const start = /^\\d{4}-\\d{2}-\\d{2}$/.test(rawStart) ? rawStart : fallbackToday;
+  return {
+    json: {
+      member_id: 'GYM-' + String(Date.now()).slice(-6),
+      name: String(f['Name'] || '').trim(),
+      phone: phone,
+      plan: f['Plan'],
+      plan_months: months,
+      fee: Number(f['Fee'] || 0),
+      start_date: start,
+      expiry_date: addMonths(start, months),
+      payment_status: 'Pending'
+    }
+  };
+});`,
+      },
+      {
+        title: 'Workflow 2 Filter Code & Utility Template (Chapter 5)',
+        badge: 'JAVASCRIPT · N8N',
+        content: `// Approved WhatsApp Utility Template (no discount/offer words):
+// "Namaste {{1}}, aapki gym membership {{2}} ko khatam ho rahi hai. Renew karne ke liye gym par aayein ya hamse sampark karein. Dhanyavaad!"
+
+const REMIND_DAYS = [3, 0]; // 3 din pehle aur expiry wale din
+const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+function toUtc(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+
+return $input.all().filter(item => {
+  const r = item.json;
+  if (!r.expiry_date || !r.phone) return false;
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(r.expiry_date))) return false;
+  if (r.last_reminder_date === today) return false;
+  const daysLeft = Math.round((toUtc(String(r.expiry_date)) - toUtc(today)) / 86400000);
+  return REMIND_DAYS.includes(daysLeft);
+});`,
+      },
+      {
+        title: 'Workflow 3 Extract & Compute Code — Razorpay Idempotent Update (Chapter 6)',
+        badge: 'JAVASCRIPT · N8N',
+        content: `// Crypto node (HMAC SHA256 on Raw Body) IF check:
+// {{ $json.data === $('Webhook').first().json.headers['x-razorpay-signature'] }}
+
+// Node 1: Extract Payment
+const b = $input.first().json.body;
+const e = b.payload.payment_link.entity;
+return [{ json: {
+  event: b.event,
+  member_id: e.reference_id,
+  link_id: e.id,
+  amount_paid: e.amount_paid / 100 // Razorpay sends amount in paise
+}}];
+
+// Node 2: Compute Expiry (safe for retries + late first payments)
+function addMonths(isoDate, months) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const total = (m - 1) + months;
+  const ny = y + Math.floor(total / 12);
+  const nm = total % 12;
+  const lastDay = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate();
+  const nd = Math.min(d, lastDay);
+  return ny + '-' + String(nm + 1).padStart(2, '0') + '-' + String(nd).padStart(2, '0');
+}
+const row = $input.first().json;
+const pay = $('Extract Payment').first().json;
+const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+if (row.last_payment_ref === pay.link_id) return []; // Idempotency guard
+
+const firstPayment = !row.last_payment_date;
+const base = row.expiry_date > today ? row.expiry_date : today;
+const newExpiry = (firstPayment && row.expiry_date >= today)
+  ? row.expiry_date
+  : addMonths(base, Number(row.plan_months || 1));
+
+return [{ json: {
+  member_id: row.member_id,
+  payment_status: 'Paid',
+  last_payment_date: today,
+  expiry_date: newExpiry,
+  last_payment_ref: pay.link_id
+}}];`,
+      },
+      {
+        title: 'Workflow 4 Daily Report Code (Chapter 7)',
+        badge: 'JAVASCRIPT · N8N',
+        content: `const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+const rows = $input.all().map(i => i.json).filter(r => r.member_id);
+
+const active = rows.filter(r => r.expiry_date && r.expiry_date >= today);
+const expired = rows.filter(r => r.expiry_date && r.expiry_date < today);
+const pending = rows.filter(r => r.payment_status === 'Pending');
+const names = list => list.length ? list.map(r => r.name).join(', ') : 'Koi nahi';
+
+const text = 'Gym report ' + today + '\\n' +
+  'Active members: ' + active.length + '\\n' +
+  'Expired memberships: ' + expired.length + ' (' + names(expired) + ')\\n' +
+  'Pending payments: ' + pending.length + ' (' + names(pending) + ')';
+
+return [{ json: { date: today, active: active.length, expired: expired.length, pending: pending.length, text } }];`,
+      },
+      {
+        title: 'Client Proposal Template (Chapter 9)',
+        badge: 'COPY-PASTE PROPOSAL',
+        content: `Prepared by: @opskitAI | Client: [Gym ka naam]
+Scope: 1) Naye member ki entry Google Sheet mein apne aap 2) Expiry se pehle WhatsApp reminder (approved template) 3) Payment hone par status update 4) Roz ki report (active, expired, pending payments)
+Shamil nahi hai: website, mobile app, biometric/attendance machine integration, ya kuch bhi jo upar list mein nahi hai.
+Setup fee: ₹[amount], ek baar | Delivery time: [X] din (client accounts & Meta approval ready hone par)
+Client ki zimmedari: WhatsApp Business verification, purane members data, test number | Running costs: client accounts par alag se
+Support: Setup ke baad [X] din tak free bug fixes.`,
+      },
+    ],
+    checklists: [
+      {
+        title: 'Final 12-Point Go-Live Checklist',
+        tone: 'default',
+        items: [
+          'n8n Cloud / self-hosted VPS ready & Error Trigger workflow linked to every production flow.',
+          'Members tab (12 cols incl. last_payment_ref) + Dashboard tab with Plain text YYYY-MM-DD dates ready.',
+          'Workflow 1 duplicate phone test pass + consent checkbox added on registration form.',
+          'WhatsApp Utility template approved & tested (exact {{1}}, {{2}} order) + Asia/Kolkata timezone active.',
+          'Workflow 3 Razorpay HMAC SHA256 signature & idempotency verified (or Raasta B manual payment form).',
+          'Workflow 4 counts manually verified against Dashboard + client received account ownership & handover doc.',
+        ],
+      },
+      {
+        title: 'Data Privacy, Consent & Common Mistakes (DPDP Act 2023)',
+        tone: 'warning',
+        items: [
+          'Keep the Google Sheet in the gym owner account with public link sharing OFF; never store ID proofs or health records.',
+          'Collect explicit WhatsApp opt-in consent and remove opt-out numbers immediately (DPDP Act 2023 compliance).',
+          'Never test on real members—test 31 Jan join date, duplicate phone, expired renewal, webhook retry, and blank phone rows on a dummy sheet first.',
+        ],
+      },
+    ],
+    demoUrl: 'https://www.instagram.com/reel/DhKmwzeO4Ll/',
+    fileTree: [
+      'n8n-gym-manager/',
+      '├── 1-new-member-entry.json (Form Trigger -> Code -> Sheets)',
+      '├── 2-expiry-reminder.json (Schedule -> Sheets -> Code -> WhatsApp -> Sheets)',
+      '├── 3-payment-update.json (Webhook -> Crypto HMAC -> IF -> Code -> Sheets)',
+      '├── 4-daily-report.json (Schedule -> Sheets -> Code -> Gmail/WhatsApp)',
+      '└── gym-manager-sheet-template.csv',
+    ],
+    guide: {
+      duration: '4-week blueprint',
+      prerequisites: ['n8n Cloud or Community VPS', 'Google Account (client-owned)', 'WhatsApp Business Cloud API', 'Optional: Razorpay Payment Links'],
+      steps: [
+        {
+          title: 'Chapter 3: Design the Google Sheet (Members + Dashboard)',
+          note: 'Create 12 columns in Members tab (member_id through last_payment_ref), format date columns as Plain Text (YYYY-MM-DD), and add the 4 Dashboard formulas.',
+        },
+        {
+          title: 'Chapter 4: Build Workflow 1 (New Member Entry)',
+          note: 'Form Trigger -> Code (phone normalization + addMonths) -> Google Sheets Append or Update Row matching on phone. Bookmark Production URL at front desk.',
+        },
+        {
+          title: 'Chapter 5: Build Workflow 2 (Daily 9 AM Expiry Reminder)',
+          note: 'Schedule Trigger (Asia/Kolkata) -> Get Rows -> Filter Code (REMIND_DAYS = [3, 0]) -> WhatsApp Send Template (Continue on Fail ON) -> Update last_reminder_date.',
+        },
+        {
+          title: 'Chapter 6: Build Workflow 3 (Razorpay Payment Update + HMAC)',
+          note: 'Webhook (POST, Raw Body ON) -> Crypto HMAC SHA256 check -> IF payment_link.paid -> Extract + Get Row -> Compute Expiry with idempotency check -> Update Row.',
+        },
+        {
+          title: 'Chapter 7–9: Daily Owner Report, Error Trigger & Client Pitch',
+          note: 'Schedule 8 AM/9 PM report to Gmail/WhatsApp, attach an Error Trigger workflow to every flow, test the 5 edge cases, and run the 10-minute live demo.',
+        },
+      ],
+    },
+  },
+  {
+    id: 'holiday-web-cards-guide',
+    title: 'Animated Christmas & New Year Cards: Rs 15,000 Playbook',
+    category: 'Setup Guides',
+    status: 'completed',
+    pricingType: 'free',
+    priceInr: 0,
+    priceUsd: 0,
+    version: '4-Day Guide',
+    updatedAt: 'Dec 21, 2026',
+    license: 'Open Playbook (@opskitai)',
+    archiveName: 'OpsKitAI-Holiday-Web-Cards-Guide.txt',
+    fileSize: '3-Page Playbook',
+    summary:
+      'Build a custom animated Holiday Web Card (live Canvas snowfall, glowing lights, tap-to-open reveal, Web Audio chime & custom URL params) in Free Claude, host free forever, and list on Fiverr & Upwork.',
+    overview: [
+      'Foreign buyers gladly pay $15–$45 for personalized interactive HTTPS greeting cards instead of flat static JPGs. You generate one clean single-file index.html in Claude Free, deploy via Vercel Drop or Netlify Drop in 30 seconds, and deliver custom URLs or dedicated slugs.',
+      'Includes the exact XSS-safe URLSearchParams prompt, 3 free hosting flows, Fiverr 78/80-character title + 5 search tags + gig description, Upwork $25 pitch, and 5-minute fulfillment SOP.',
+    ],
+    stack: ['HTML5 Canvas', 'Web Audio API', 'Claude Free', 'Vercel / Netlify Drop'],
+    highlights: [
+      'Zero external assets or npm packages — single standalone index.html',
+      'Safe URL parameter customization (?name=, ?from=, ?msg=, ?theme=xmas|ny) via .textContent',
+      'Verified Fiverr character limits, 3 pricing tiers ($15/$25/$45), and Upwork proposal script',
+    ],
+    deliverables: [
+      { label: 'Engineered Claude.ai Free Prompt', detail: 'Snowfall canvas, lights, Web Audio bell & safe URL params' },
+      { label: '3 Zero-Server Deploy Options', detail: 'Vercel Drop, Netlify Drop & GitHub + Vercel' },
+      { label: 'Fiverr & Upwork Listing Blueprint', detail: '78-char title, 5 tags, description & $25 pitch' },
+    ],
+    tables: [
+      {
+        title: 'Free Hosting Options (30-Second Deploy)',
+        headers: ['Free Host', 'Exact Steps', 'Critical Rule'],
+        rows: [
+          ['Vercel Drop (vercel.com/drop)', 'Drop holiday-card/ folder -> copy https://*.vercel.app', 'Click Claim Project & sign in—unclaimed drops auto-expire!'],
+          ['Netlify Drop (app.netlify.com/drop)', 'Drop holiday-card/ folder -> copy https://*.netlify.app', 'Click Claim Project on free Netlify account to keep live'],
+          ['GitHub + Vercel (vercel.com/new)', 'Push index.html -> Import -> leave Build/Output blank', 'Best for custom domains & clean updates across orders'],
+        ],
+      },
+      {
+        title: 'Fiverr Package Tiers & Work Time',
+        headers: ['Package Tier', 'Fiverr Price', 'What Buyer Gets', 'Work Time'],
+        rows: [
+          ['Basic', '$15 (~₹1,250)', '1 animated Holiday Web Card link + recipient name & custom wish (24h)', '2–3 min'],
+          ['Standard (Target)', '$25 (~₹2,100)', 'Clean private URL (no query text) + theme choice (Xmas/NY) + chime + QR PNG', '5–8 min'],
+          ['Premium (Business)', '$45 (~₹3,750)', 'Brand logo + custom palette + up to 10 personalized client/team links', '15–20 min'],
+        ],
+      },
+    ],
+    prompts: [
+      {
+        title: 'Step 1: Copy-Paste Prompt for Claude.ai (Free Plan)',
+        badge: 'CLAUDE.AI',
+        content: `Build a complete, standalone single-file HTML5 + CSS + Vanilla JS animated Christmas & New Year greeting card webpage in one index.html file (zero external assets or npm packages).
+Requirements:
+1. Visuals: Deep winter night sky background (#071022 to #111D3B), smooth HTML5 Canvas snowfall (70 snowflakes with subtle wind drift), top string of twinkling multicolor fairy lights (red, gold, emerald, blue), and a luxury glassmorphism envelope / gift card in the center.
+2. Interaction: On load show a closed festive card ("Tap to Open Your Holiday Surprise"). Clicking opens it with smooth spring CSS transition, reveals the personalized wish, and plays a soft gentle holiday bell melody using pure Web Audio API (plus a Mute/Unmute toggle).
+3. Dynamic Buyer Customization via URL parameters: Read ?name=, ?from=, ?msg=, and ?theme=xmas|ny via URLSearchParams. Safely render values with .textContent ONLY (never innerHTML). Defaults: name="Sarah & Family", from="David", msg="Wishing you warmth, joy, and bright beginnings!", theme="xmas".
+4. Mobile Polish: Use min-height: 100dvh, responsive typography, and a clean bottom "Replay" button. Export all code cleanly inside a single index.html.`,
+      },
+      {
+        title: 'Fiverr Gig Setup, Description & Upwork Pitch',
+        badge: 'READY TO PASTE',
+        content: `GIG TITLE (78/80 chars including "I will "):
+create a custom animated christmas and new year web card with your name
+
+CATEGORY: Graphics & Design -> Invitation Design (or Web Programming -> Landing Pages)
+5 SEARCH TAGS (all <= 20 chars):
+1. christmas card | 2. animated ecard | 3. holiday greeting | 4. new year card | 5. custom web card
+
+--- FIVERR DESCRIPTION ---
+Want to send a Christmas or New Year greeting that stands out from boring static images?
+I will create a custom interactive holiday web card hosted live on a fast HTTPS link—playable on any phone or desktop browser without downloading any app.
+
+What your animated card includes:
+- Falling snow & glowing holiday lights animation
+- Tap-to-open gift card reveal with gentle festive chime (mute toggle included)
+- Your recipient's exact name, personal message, and sender sign-off
+- Optional QR code PNG (Standard/Premium) for printed cards, emails, or WhatsApp
+
+Send me: 1) Recipient Name(s) 2) Short Message 3) Sender Name 4) Christmas or New Year theme.
+Order now and share a magical digital greeting in 24 hours!
+
+--- UPWORK FIXED-PRICE PITCH ($25 MILESTONE) ---
+Hi [Name], I saw you need a custom digital Christmas / New Year card. Instead of a flat PDF, I build fast interactive holiday web cards (live snow, glowing lights, tap-to-open reveal, mobile-first HTTPS link + shareable QR code). Reply with recipient name + message and I can share a live interactive preview link today!`,
+      },
+    ],
+    checklists: [
+      {
+        title: '4 Mandatory Rules to Avoid Account Issues & Refunds',
+        tone: 'warning',
+        items: [
+          'Always Click "Claim Project": Unclaimed Vercel Drop / Netlify Drop URLs auto-expire.',
+          'Use .textContent Only (Never innerHTML) when reading URLSearchParams to prevent XSS.',
+          'Never fake autoplay audio: keep the Web Audio chime inside the "Open Your Card" click handler.',
+          'Always encode ampersands (& -> %26 via encodeURIComponent()) or hardcode buyer text on Standard/Premium tiers.',
+        ],
+      },
+      {
+        title: '30-Minute Launch Checklist',
+        tone: 'default',
+        items: [
+          'Run the Step 1 prompt in claude.ai and download index.html into holiday-card/.',
+          'Drag & drop onto vercel.com/drop or app.netlify.com/drop and click Claim Project.',
+          'Record a 10–15s phone video tapping "Open Your Card" for your Fiverr Gig Video.',
+          'Publish Fiverr Gig ($15 / $25 / $45) + send 5 tailored Upwork proposals with your live demo link.',
+          'Test every delivered buyer link on mobile Safari/Chrome + include a scannable QR PNG.',
+        ],
+      },
+    ],
+    links: [
+      { label: 'Claude.ai', url: 'https://claude.ai' },
+      { label: 'Vercel Drop', url: 'https://vercel.com/drop' },
+      { label: 'Netlify Drop', url: 'https://app.netlify.com/drop' },
+    ],
+    demoUrl: 'https://www.instagram.com/reel/DhNNzSWOIMl/',
+    fileTree: [
+      'holiday-card/',
+      '└── index.html (Canvas snow + Web Audio chime + URLSearchParams)',
+    ],
+    guide: {
+      duration: '30 min launch',
+      prerequisites: ['Free Claude.ai account', 'Free Vercel or Netlify account', 'Fiverr / Upwork seller profile'],
+      steps: [
+        {
+          title: 'Step 1: Generate index.html inside Claude.ai Free',
+          note: 'Paste the Step 1 prompt and click Download inside Claude Artifacts (save inside a holiday-card/ folder).',
+        },
+        {
+          title: 'Step 2: Host live in 30 seconds & Claim Project',
+          note: 'Drag & drop holiday-card/ on vercel.com/drop or app.netlify.com/drop and click Claim Project so the URL never expires.',
+        },
+        {
+          title: 'Step 3: Publish Fiverr Gig & Upwork Proposals',
+          note: 'Use the 78-char title, 5 SEO tags, and $15 / $25 / $45 tiers (remember Fiverr takes 20% fee, so $25 nets ~₹1,680).',
+        },
+        {
+          title: 'Step 4: 5-Minute Order Fulfillment SOP',
+          note: 'Collect recipient, message, sender & theme -> deploy query URL (Basic) or clean slug (Standard/Premium) -> check on mobile + send QR PNG.',
+        },
+      ],
+    },
+  },
+  {
+    id: 'opensky-windows-guide',
+    title: 'Skydive for Windows (Opensky): 100% Free Setup',
+    category: 'Setup Guides',
+    status: 'completed',
+    pricingType: 'free',
+    priceInr: 0,
+    priceUsd: 0,
+    version: 'v0.8.0+',
+    updatedAt: 'Dec 2026',
+    license: 'MIT Open Source (@opskitai Guide)',
+    archiveName: 'OpsKitAI-Opensky-Windows-Guide.txt',
+    fileSize: '2-Page Playbook',
+    summary:
+      'Open-source Hindi + English voice & screen agent for Windows 10/11 (Opensky). Control Chrome, YouTube & desktop apps via Gemini Live, OpenAI, DeepSeek, or offline Ollama—API keys stay encrypted locally.',
+    overview: [
+      'OpenAI Skydive is macOS-only and gated behind ChatGPT Pro (~₹9,000/mo). Opensky is a signed native Windows x64 open-source alternative supporting both Hindi/Hinglish and English voice commands via local Whisper.',
+      'Test desktop commands immediately with "Skip for now", or connect Gemini Live, OpenAI, OpenRouter, DeepSeek, or 100% offline Ollama inside encrypted local Windows storage.',
+    ],
+    stack: ['Windows 10/11', 'Opensky', 'Local Whisper', 'Ollama / Gemini Live'],
+    highlights: [
+      'Signed Windows x64 Setup.exe & portable .zip from GitHub Releases',
+      'Local Hindi, Hinglish & English Whisper commands run deterministically at ₹0 cost',
+      'Optional 100% offline mode using Ollama qwen3-vl:2b-instruct + deepseek-r1',
+    ],
+    deliverables: [
+      { label: 'Signed GitHub Release Guide', detail: 'Avoid fake clones — official saadkamal/opensky link' },
+      { label: 'Offline Ollama PowerShell Commands', detail: 'Pull vision + reasoning models on localhost:11434' },
+      { label: 'Hindi / English Test Commands', detail: 'Ready-to-speak desktop & Chrome triggers' },
+    ],
+    tables: [
+      {
+        title: 'OpenAI Skydive vs Opensky (Windows)',
+        headers: ['Capability', 'OpenAI Skydive', 'Opensky (Windows Alternative)'],
+        rows: [
+          ['Windows Support', 'macOS-only (no Windows release yet)', 'Native signed Windows x64 Setup.exe & .zip (Windows 10/11)'],
+          ['Price & Lock-In', 'ChatGPT Pro / Business (~₹9,000/mo)', '100% Free & Open Source (MIT License)'],
+          ['AI Connections', 'Locked to OpenAI proprietary models', 'Gemini Live, OpenAI, OpenRouter, DeepSeek & offline Ollama'],
+          ['Voice & Privacy', 'Cloud-streamed OpenAI voice pipeline', 'Hindi + English local Whisper + encrypted local API key store'],
+        ],
+      },
+    ],
+    prompts: [
+      {
+        title: '100% Offline Setup (Ollama + Vision) & Test Voice Commands',
+        badge: 'WINDOWS POWERSHELL',
+        content: `# 1. Install Ollama for Windows from https://ollama.com/download
+# 2. Pull local vision + reasoning models for screen control
+ollama pull qwen3-vl:2b-instruct
+ollama pull deepseek-r1
+
+# 3. Point Opensky -> Settings -> Connection -> Ollama
+# Endpoint: http://localhost:11434
+
+# Local fast voice commands to test (zero cloud cost):
+"Chrome mein YouTube khol do"
+"Open Chrome and search latest AI workflow tools"
+"Scroll down on this page and open the top result"`,
+      },
+    ],
+    checklists: [
+      {
+        title: 'Mandatory Windows Safety & Verification Rules',
+        tone: 'warning',
+        items: [
+          "Never download 'Skydive for Windows' from random domains—only use https://github.com/saadkamal/opensky/releases/latest.",
+          'Test your first voice commands inside safe tabs (YouTube, Notepad, File Explorer) rather than banking or admin PowerShell windows.',
+          'For Hinglish/Hindi voice recognition, set Preferences -> Language to Auto or Hindi.',
+        ],
+      },
+    ],
+    links: [
+      { label: 'Opensky GitHub Repo', url: 'https://github.com/saadkamal/opensky' },
+      { label: 'Signed Windows Releases', url: 'https://github.com/saadkamal/opensky/releases/latest' },
+      { label: 'Ollama for Windows', url: 'https://ollama.com/download' },
+    ],
+    demoUrl: 'https://www.instagram.com/reel/DhFhNapuYXY/',
+    fileTree: [
+      'Opensky-Windows/',
+      '├── Opensky-Setup-x64.exe (Signed Release)',
+      '├── Settings -> Connection (Gemini Live / OpenAI / Ollama)',
+      '└── Preferences -> Language (Auto / Hindi)',
+    ],
+    guide: {
+      duration: '5 min setup',
+      prerequisites: ['Windows 10 or 11 (x64)', 'Microphone', 'Optional: Ollama or Gemini Live API key'],
+      steps: [
+        {
+          title: 'Step 01 // Download Signed Windows x64 Setup.exe',
+          note: 'Open github.com/saadkamal/opensky/releases/latest, grab the signed Setup.exe (or portable .zip), and run the installer.',
+        },
+        {
+          title: 'Step 02 // Launch & Test Hindi / English Local Voice',
+          note: "Click 'Skip for now' on startup to test local Whisper desktop triggers immediately (open Chrome/YouTube, scroll).",
+        },
+        {
+          title: 'Step 03 // Connect Gemini Live, OpenAI, DeepSeek or Ollama',
+          note: 'Open Settings -> Connection and add a cloud key or point to local Ollama (http://localhost:11434).',
+          command: 'ollama pull qwen3-vl:2b-instruct && ollama pull deepseek-r1',
+        },
+        {
+          title: 'Step 04 // Verify Encrypted Local Key Storage',
+          note: 'Keys remain encrypted in local Windows storage—never synced externally. Switch between Cloud & Offline anytime.',
+        },
+      ],
+    },
+  },
+  {
+    id: 'meta-muse-1b-tokens-guide',
+    title: 'Meta Muse AI: 1B Lifetime Tokens + 4 Invite Codes',
+    category: 'Setup Guides',
+    status: 'completed',
+    pricingType: 'free',
+    priceInr: 0,
+    priceUsd: 0,
+    version: '48h Window',
+    updatedAt: 'Dec 2026',
+    license: 'Official Activation Guide (@opskitai)',
+    archiveName: 'OpsKitAI-Meta-Muse-1B-Guide.txt',
+    fileSize: '2-Page Playbook',
+    summary:
+      'Step-by-step official activation guide to claim 1,000,000,000 lifetime Muse AI tokens for free—plus 4 ready-to-try invite codes inside your strict 48-hour signup window.',
+    overview: [
+      'Instead of 30-day $5 API trials requiring a credit card, Meta Muse AI gives new accounts 1,000,000,000 lifetime tokens inside an autonomous cloud VM agent when redeemed with a valid invite code within 48 hours of signup.',
+      'Try the 4 invite codes in order (O5MALV -> RHH1TN -> BMEXTU -> SNV6H7) inside Settings -> General -> Usage -> Redeem Invite Code, then test with the included deep-research workflow prompt.',
+    ],
+    stack: ['Meta Muse AI', 'Cloud VM Agent', 'No Credit Card', '1B Tokens'],
+    highlights: [
+      '4 invite codes included (try in order if a referral cap is reached)',
+      'Zero credit card required — tokens do not expire once credited',
+      'Includes troubleshooting fixes & first autonomous agent prompt',
+    ],
+    deliverables: [
+      { label: '4 Invite Redeem Codes', detail: 'O5MALV, RHH1TN, BMEXTU, SNV6H7' },
+      { label: 'Web & Mobile Redeem Path', detail: 'Exact Settings menu path within 48h window' },
+      { label: 'First Agent Workflow Prompt', detail: 'Deep research + rollout plan inside Muse VM' },
+    ],
+    tables: [
+      {
+        title: 'Standard API Trials vs Meta Muse AI Invite Grant',
+        headers: ['Feature', 'Standard API Trials', 'Muse AI (With Invite Code)'],
+        rows: [
+          ['Token Expiry', '30-day hard cutoff', 'Lifetime tokens once credited (never expire)'],
+          ['Free Credit Pool', 'Small starter tier ($5–$10 cap)', '1,000,000,000 Muse tokens (₹0 cost)'],
+          ['Agent Capabilities', 'Single-turn chat completions', 'Autonomous cloud VM agent (browse, research, tasks)'],
+          ['Unlock Requirement', 'Credit card billing setup', 'New account + valid invite code within 48 hours'],
+        ],
+      },
+    ],
+    prompts: [
+      {
+        title: '4 Muse AI Redeem Codes (Try in Order)',
+        badge: 'REDEEM < 48 HOURS',
+        content: `1- O5MALV
+2- RHH1TN
+3- BMEXTU
+4- SNV6H7
+
+Official Signup Portal : https://muse.ai/join (or https://muse.meta.com)
+Strict Time Limit      : Must redeem within 48 hours of creating account`,
+      },
+      {
+        title: 'First Workflow Prompt (After 1B Tokens Unlock)',
+        badge: 'MUSE AI WORKSPACE',
+        content: `Research the top 5 AI workflow tools launched this month, compare pricing, free tiers, and setup time in a clean structured table, draft a 3-step rollout plan for a solo creator, and save the summary so I can review it in one glance.`,
+      },
+    ],
+    checklists: [
+      {
+        title: 'Troubleshooting & 48-Hour Account Safety Rules',
+        tone: 'warning',
+        items: [
+          'Redeem strictly within 48 hours of creating your account—the invite code option disappears once 48h pass.',
+          'Code cap reached -> try all 4 codes in order (O5MALV -> RHH1TN -> BMEXTU -> SNV6H7).',
+          'Only sign in through https://muse.ai/join, https://muse.meta.com, or official App Store/Play Store apps—never install third-party APKs.',
+        ],
+      },
+    ],
+    links: [
+      { label: 'Muse AI Join Portal', url: 'https://muse.ai/join' },
+      { label: 'Meta Muse Portal', url: 'https://muse.meta.com' },
+    ],
+    demoUrl: 'https://www.instagram.com/reel/DhC2b4iOwwo/',
+    fileTree: [
+      'Meta-Muse-Activation/',
+      '├── 1-Signup: https://muse.ai/join',
+      '├── 2-Path: Settings -> General -> Usage -> Redeem Invite Code',
+      '└── 3-Codes: O5MALV | RHH1TN | BMEXTU | SNV6H7',
+    ],
+    guide: {
+      duration: '3 min claim',
+      prerequisites: ['New Meta / Email account', 'Redeem within 48 hours of signup'],
+      steps: [
+        {
+          title: 'Step 01 // Create Official Muse AI Account',
+          note: 'Open https://muse.ai/join (or https://muse.meta.com) and sign up with your email or Meta login.',
+        },
+        {
+          title: 'Step 02 // Navigate to Redeem Invite Code',
+          note: 'Web: Settings -> General -> Usage -> Redeem Invite Code. Mobile App: Settings -> Redeem Token (or Invite Code).',
+        },
+        {
+          title: 'Step 03 // Paste One of the 4 Invite Codes (<48h)',
+          note: 'Try O5MALV first; if it hits its referral slot cap, try RHH1TN, BMEXTU, or SNV6H7.',
+        },
+        {
+          title: 'Step 04 // Confirm 1,000,000,000 Lifetime Tokens',
+          note: 'Check Settings -> Usage to confirm 1B tokens are credited, then paste the workflow prompt to test your cloud VM agent.',
+        },
+      ],
+    },
+  },
+  {
+    id: 'freefall-macos-guide',
+    title: 'Freefall: Open-Source macOS Voice & Screen Agent',
+    category: 'Setup Guides',
+    status: 'completed',
+    pricingType: 'free',
+    priceInr: 0,
+    priceUsd: 0,
+    version: 'MIT · Swift 6',
+    updatedAt: 'Dec 2026',
+    license: 'MIT Open Source (@opskitai Guide)',
+    archiveName: 'OpsKitAI-Freefall-macOS-Guide.txt',
+    fileSize: '2-Page Playbook',
+    summary:
+      'Open-source macOS alternative to ₹9,000/mo OpenAI Skydive: talk or type commands so AI sees your live screen and acts—using local Ollama or Claude/Gemini/OpenAI with dry-run safety defaults.',
+    overview: [
+      'Freefall (github.com/walidboulanouar/freefall) pairs a native Swift 6 menu-bar app with a Python brain and MCP server for Claude Code, Codex, and Cursor.',
+      'Unlike closed cloud pipelines, Freefall runs CLI commands in dry-run preview mode by default, pauses on send/delete/pay actions, and aborts instantly when you press Esc twice.',
+    ],
+    stack: ['macOS 14+', 'Swift 6', 'Python 3.11+', 'Ollama / MCP'],
+    highlights: [
+      'Dry-run default + local code guardrails + double-Esc emergency kill',
+      'Supports local Ollama/LM Studio/vLLM at ₹0 or cloud Claude/Gemini/OpenAI/OpenRouter',
+      'Built-in MCP server connects straight into Claude Code, Codex & Cursor',
+    ],
+    deliverables: [
+      { label: 'Official Terminal Quickstart Block', detail: 'xcode-select + make app + make doctor + make demo' },
+      { label: 'Manual Python Venv Option', detail: 'CLI-only / brain-only install without Swift GUI' },
+      { label: 'No-Coding Claude Code Install Prompt', detail: 'Verifies deps and System Settings permissions' },
+    ],
+    tables: [
+      {
+        title: 'OpenAI Skydive vs Freefall (Open Source)',
+        headers: ['Capability', 'OpenAI Skydive', 'Freefall (Open Source)'],
+        rows: [
+          ['Price & Access', 'ChatGPT Pro paywall (~₹9,000/mo)', '100% Free & Open Source (MIT License)'],
+          ['AI Models', 'Locked to OpenAI models', 'Local (Ollama, LM Studio, vLLM) or Cloud (Claude, Gemini, OpenAI, OpenRouter)'],
+          ['Safety Defaults', 'Cloud prompt guardrails', 'Dry-run default + local code checks (send/delete/pay) + double-Esc kill'],
+          ['Developer Control', 'Closed ChatGPT macOS binary', 'Swift 6 menu-bar app + Python brain + MCP server (Claude Code, Codex, Cursor)'],
+        ],
+      },
+    ],
+    prompts: [
+      {
+        title: 'Copy-Paste Terminal Quickstart (macOS 14+)',
+        badge: 'MACOS TERMINAL',
+        content: `# 1. Prerequisites & clone repo (Python 3.11+ required)
+xcode-select --install
+git clone https://github.com/walidboulanouar/freefall.git && cd freefall
+
+# 2. Build Swift app + Python brain (.venv) & verify
+make app && make doctor && make demo
+
+# 3. Launch app (grant Screen Recording, Accessibility, Mic)
+open app/build/Freefall.app
+
+# Optional: Manual Python brain without Swift app
+# python3 -m venv .venv && source .venv/bin/activate
+# pip install -e ".[dev]"   # or ".[dev,voice]"`,
+      },
+      {
+        title: 'No-Coding Install Prompt (Claude Code / Codex)',
+        badge: 'CLAUDE CODE / CODEX',
+        content: `Clone https://github.com/walidboulanouar/freefall into ~/freefall and read Makefile + README first. Verify macOS 14+, Python 3.11+, and Xcode Command Line Tools. Run \`make app\` and \`make doctor\`, stop on any missing dependency, and list the exact System Settings permissions needed before opening \`app/build/Freefall.app\`.`,
+      },
+    ],
+    checklists: [
+      {
+        title: 'Mandatory Safety & Sanity Checklist',
+        tone: 'warning',
+        items: [
+          'Never test live screen control inside logged-in banking, production shells, or destructive delete dialogs—start with make demo or dry-run.',
+          'CLI runs in dry-run preview mode by default; only opt into live clicks with freefall --live (Esc twice aborts immediately).',
+          'macOS OS updates may require re-toggling Screen Recording, Accessibility, and Input Monitoring permissions.',
+        ],
+      },
+    ],
+    links: [
+      { label: 'Freefall GitHub Repo', url: 'https://github.com/walidboulanouar/freefall' },
+      { label: 'Freefall Official Site', url: 'https://freefall.site' },
+    ],
+    demoUrl: 'https://www.instagram.com/reel/DhAVG_AuQj7/',
+    fileTree: [
+      'freefall/',
+      '├── app/ (Swift 6 Menu-Bar App)',
+      '├── brain/ (Python 3.11+ Screen Agent & MCP Server)',
+      '└── Makefile (make app / make doctor / make demo / make brain-only)',
+    ],
+    guide: {
+      duration: '6 min setup',
+      prerequisites: ['macOS 14+ (Apple Silicon recommended)', 'Xcode Command Line Tools', 'Python 3.11+ (or uv)'],
+      steps: [
+        {
+          title: 'Step 01 // Install Command Line Tools & Clone Repo',
+          note: 'Full Xcode is not required—Apple Command Line Tools + Python 3.11+ are enough.',
+          command: 'xcode-select --install && git clone https://github.com/walidboulanouar/freefall.git && cd freefall',
+        },
+        {
+          title: 'Step 02 // Build Swift Menu-Bar App + Python Brain (.venv)',
+          note: 'Use `make brain-only` instead if you only want the CLI without the Swift GUI.',
+          command: 'make app && make doctor && make demo',
+        },
+        {
+          title: 'Step 03 // Launch Freefall.app & Enable macOS Privacy Scopes',
+          note: 'Approve Screen Recording, Accessibility, and Microphone / Input Monitoring in System Settings.',
+          command: 'open app/build/Freefall.app',
+        },
+        {
+          title: 'Step 04 // Pick Ollama (Free Local) or Cloud API Key',
+          note: 'Run offline on Apple Silicon with Ollama/LM Studio/vLLM, or connect Claude/Gemini/OpenAI/OpenRouter.',
+        },
+      ],
+    },
+  },
+  {
+    id: 'claude-day-trader-guide',
+    title: 'Claude Day-Trader Skill + 10,000x Time Machine',
+    category: 'Setup Guides',
+    status: 'completed',
+    pricingType: 'free',
+    priceInr: 0,
+    priceUsd: 0,
+    version: '11 Skills',
+    updatedAt: 'Dec 2026',
+    license: 'MIT Open Source · Educational Only',
+    archiveName: 'OpsKitAI-Claude-DayTrader-Guide.txt',
+    fileSize: '2-Page Playbook',
+    summary:
+      'Install the open-source 11-skill AI trading desk into Claude Code with zero paid API keys and zero signups. Scan charts & news via free public feeds, then replay any setup 10,000 times before risking capital.',
+    overview: [
+      'Instead of paid market terminals or subscriptions, day-trader-skill wires 11 modular Claude Code skills into free public market feeds (Yahoo Finance, Nasdaq Trader, SEC EDGAR, US House Clerk).',
+      'Its /trader-timemachine engine takes your exact entry, stop, and target and replays 10,000 historical 5-minute session paths to measure honest win probability, max drawdown, and expected value—with paper-trading mode locked ON by default.',
+    ],
+    stack: ['Claude Code', '11 Skills', 'Free Public Feeds', 'Paper Mode'],
+    highlights: [
+      '1-minute install inside Claude Code via /plugin marketplace or git clone',
+      '/trader-timemachine runs 10,000 session replays on 5-minute historical bars',
+      'Strict paper-trading default + mandatory risk check + explicit "yes" confirmation',
+    ],
+    deliverables: [
+      { label: '1-Minute Plugin Marketplace Commands', detail: 'Install straight inside Claude Code' },
+      { label: '11-Skill Workflow Breakdown', detail: 'Scanner -> News -> Time Machine -> Plan -> Guard' },
+      { label: 'Ready-to-Run Desk Prompts', detail: 'Scan, 10,000x stress-test & 1% paper risk check' },
+    ],
+    tables: [
+      {
+        title: 'Official GitHub Repo & Free Data Stack',
+        headers: ['Component', 'Verified Source / Detail', 'Cost / Auth'],
+        rows: [
+          ['GitHub Repository', 'https://github.com/Jakeschincariol/day-trader-skill', 'Free · MIT Open Source'],
+          ['Free Market Feeds', 'Yahoo Finance, Nasdaq Trader, SEC EDGAR, US House Clerk', 'Zero API Keys · Zero Signups'],
+          ['Time Machine Engine', '/trader-timemachine (10,000 replays on 5-min bars)', 'Included in Skill Pack'],
+          ['Execution Guardrail', "Paper trading ON by default + risk check + manual 'yes'", 'No Auto-Orders Without Approval'],
+        ],
+      },
+    ],
+    prompts: [
+      {
+        title: '1-Minute Install (Plugin Marketplace / Manual / No-Coding)',
+        badge: 'CLAUDE CODE',
+        content: `# OPTION A — Install directly inside Claude Code (Recommended):
+/plugin marketplace add Jakeschincariol/day-trader-skill
+/plugin install day-trader-skill@day-trader-skill
+
+# OPTION B — Manual install (copy skills into ~/.claude/skills/):
+git clone https://github.com/Jakeschincariol/day-trader-skill.git
+
+# NO-CODING PROMPT:
+"Clone https://github.com/Jakeschincariol/day-trader-skill, install the plugin/skills into my Claude Code environment, verify Python dependencies work, and keep paper-trading mode locked ON."`,
+      },
+      {
+        title: 'Ready-to-Run Desk Prompts (US & Global Tickers)',
+        badge: 'PASTE AFTER INSTALL',
+        content: `# 1. Run a 4-minute chart + news scan:
+/trader-scanner Scan high-volume momentum setups today and cross-check catalysts with /trader-news.
+
+# 2. Stress-test a setup 10,000 times BEFORE risking capital:
+/trader-timemachine Test [TICKER e.g. NVDA or RELIANCE.NS] with entry [PRICE], stop [STOP], target [TARGET] across 10,000 session paths and show win probability, max drawdown, and expected value.
+
+# 3. Full desk risk check (Paper Mode):
+Run /trader-budget and /trader-risk on this setup using max 1% account risk. Do NOT place any live order.`,
+      },
+    ],
+    checklists: [
+      {
+        title: 'Educational & Simulation Disclaimer',
+        tone: 'warning',
+        items: [
+          'Educational research & simulation tool only—NOT financial advice.',
+          '10,000x Time Machine replays model historical 5-minute volatility and past setup days; they do not guarantee future market performance.',
+          'Always keep paper-trading mode enabled while testing.',
+        ],
+      },
+    ],
+    links: [{ label: 'day-trader-skill GitHub', url: 'https://github.com/Jakeschincariol/day-trader-skill' }],
+    demoUrl: 'https://www.instagram.com/reel/Dg9aF7POrZ_/',
+    fileTree: [
+      'day-trader-skill/',
+      '├── /trader-scanner & /trader-news (Free Feeds)',
+      '├── /trader-timemachine (10,000x 5-min Bar Simulator)',
+      '├── /trader-entry · /trader-exit · /trader-budget · /trader-risk',
+      '└── /trader-broker (Paper Default · Explicit yes Gate)',
+    ],
+    guide: {
+      duration: '1 min install',
+      prerequisites: ['Claude Code CLI / Desktop', 'Python 3 (for local skill helpers)'],
+      steps: [
+        {
+          title: 'Step 01 // Install Plugin inside Claude Code',
+          note: 'Add the GitHub marketplace and install the 11-skill pack.',
+          command: '/plugin marketplace add Jakeschincariol/day-trader-skill && /plugin install day-trader-skill@day-trader-skill',
+        },
+        {
+          title: 'Step 02 // Scan Charts & Catalysts (/trader-scanner + /trader-news)',
+          note: 'Scans thousands of Nasdaq/Yahoo tickers plus SEC filings with zero paid feeds.',
+        },
+        {
+          title: 'Step 03 // Replay 10,000 Times (/trader-timemachine)',
+          note: 'Stress-test your entry, stop, and target on historical 5-minute bars to inspect win odds and drawdown.',
+        },
+        {
+          title: 'Step 04 // Size & Guard in Paper Mode (/trader-budget, /trader-risk, /trader-broker)',
+          note: "Runs in paper-trading mode by default; no order executes without passing risk checks and explicit 'yes'.",
+        },
+      ],
+    },
+  },
+  {
+    id: 'chatgpt-metricool-guide',
+    title: 'ChatGPT × Metricool: Proved Connector + Mega Prompt',
+    category: 'Setup Guides',
+    status: 'completed',
+    pricingType: 'free',
+    priceInr: 0,
+    priceUsd: 0,
+    version: 'Official MCP',
+    updatedAt: 'Dec 2026',
+    license: 'Open Playbook (@opskitai)',
+    archiveName: 'OpsKitAI-ChatGPT-Metricool-Guide.txt',
+    fileSize: '2-Page Playbook',
+    summary:
+      "Link your Instagram Business/Creator profile via Metricool's official MCP connector (https://ai.metricool.com/mcp) so ChatGPT scans real 30-day analytics, finds winning hooks, and builds a 7-day Reels schedule.",
+    overview: [
+      'Stop opening ChatGPT only to write generic captions without context. Connecting Metricool inside ChatGPT Apps / Connectors lets ChatGPT inspect your actual reach, saves, shares, comments, and peak follower hours.',
+      'Includes the verified MCP endpoint, 4-step OAuth & smoke-test setup, and the full 4-step Mega Prompt with a mandatory APPROVE gate before touching Metricool Planner.',
+    ],
+    stack: ['ChatGPT Apps', 'Metricool MCP', 'OAuth', 'Instagram Reels'],
+    highlights: [
+      'Zero-code connection via ChatGPT Apps directory or https://ai.metricool.com/mcp',
+      'Works on both Free and Paid Metricool plans (IG Business/Creator required)',
+      'Built-in APPROVE safety gate so ChatGPT drafts for review before auto-posting',
+    ],
+    deliverables: [
+      { label: 'Official MCP Connector Specs', detail: 'Endpoint URL, directory name & IG requirements' },
+      { label: 'Smoke-Test Verification Prompt', detail: 'Confirm connected brands before running planner' },
+      { label: '4-Step Strategy Mega Prompt', detail: '30-day scan + 7 hooks + Mon–Sun schedule table' },
+    ],
+    tables: [
+      {
+        title: 'Official Connector Details & Prerequisites',
+        headers: ['Requirement', 'Verified Value / Setting', 'Notes'],
+        rows: [
+          ['Official Metricool MCP URL', 'https://ai.metricool.com/mcp', 'Use in ChatGPT Apps / custom connector (not legacy URLs)'],
+          ['Verified ChatGPT Directory', "Apps -> Search 'Metricool'", 'Zero-code install inside chatgpt.com web app'],
+          ['Metricool Plan', 'Free or Paid Metricool account', 'AI/MCP supported on all plans (standard limits apply)'],
+          ['Instagram Account Type', 'Business or Creator (linked to FB Page)', 'Required by Meta API for analytics & auto-scheduling'],
+        ],
+      },
+    ],
+    prompts: [
+      {
+        title: 'Step 4: Smoke-Test Prompt (Run First)',
+        badge: 'VERIFY BRIDGE',
+        content: `Tell me which brands I have connected to Metricool`,
+      },
+      {
+        title: 'Copy-Paste Proved Working Mega Prompt',
+        badge: 'PASTE IN CHATGPT',
+        content: `You are my Instagram growth strategist. Use my connected Metricool tools to run this 4-step workflow for my brand [BRAND_NAME]:
+
+1. LIVE PROFILE & ANALYTICS SCAN
+- Pull my connected Instagram metrics for the last 30 days (reach, saves, shares, comments, follower growth, and best posting hours).
+- Identify my top 3 winning hooks/formats and top 2 drop-off or conversion leaks.
+
+2. NICHE WINNERS & CONTENT ANGLES
+- Niche: [YOUR_NICHE] | Target Audience: [WHO_YOU_HELP]
+- Using my real winners as the baseline, propose 7 high-retention Reel ideas (Mon–Sun) with strong 0–3s curiosity hooks and Comment-Keyword DM triggers.
+
+3. 7-DAY SCHEDULE TABLE (MON–SUN)
+For each day output: Posting Slot (from Metricool best times) | 0–3s Hook | On-Screen Text | 30–45s Script Outline | SEO Caption + 3–5 Hashtags.
+
+4. SAFETY APPROVAL GATE
+Present the full 7-day plan for my review FIRST. Do NOT schedule or publish posts to Metricool Planner until I reply 'APPROVE' (and save drafts for review before enabling auto-post).`,
+      },
+    ],
+    checklists: [
+      {
+        title: 'Auto-Post Guardrails & Troubleshooting',
+        tone: 'warning',
+        items: [
+          'Keep Metricool Planner in draft/review mode until captions, cover crops, and hosted Reel video URLs are verified.',
+          'Reels require uploaded/hosted video media in Planner before Auto-Post can publish.',
+          "If ChatGPT says 'no brands found', confirm your Instagram is switched from Personal to Business/Creator and linked inside Metricool Brand Connections.",
+        ],
+      },
+    ],
+    links: [
+      { label: 'ChatGPT Web App', url: 'https://chatgpt.com' },
+      { label: 'Metricool', url: 'https://metricool.com' },
+    ],
+    demoUrl: 'https://www.instagram.com/reel/Dg7fNFvOshU/',
+    fileTree: [
+      'chatgpt-metricool-mcp/',
+      '├── 1-Metricool -> Brand Connections (IG Business/Creator)',
+      '├── 2-ChatGPT -> Apps -> Metricool (https://ai.metricool.com/mcp)',
+      '└── 3-Prompt -> Smoke Test -> 7-Day Mega Prompt (APPROVE gate)',
+    ],
+    guide: {
+      duration: '4 min setup',
+      prerequisites: ['Free or Paid Metricool account', 'Instagram Business/Creator linked to FB Page', 'ChatGPT account'],
+      steps: [
+        {
+          title: 'Step 01 // Link Your Instagram Business / Creator Profile in Metricool',
+          note: 'Sign in to Metricool -> Brand Connections -> connect your professional Instagram account so metrics & planner sync.',
+        },
+        {
+          title: 'Step 02 // Open ChatGPT -> Apps / Connectors -> Add Metricool',
+          note: "In chatgpt.com, open Apps (or Settings > Apps/Connectors), select Metricool (or paste https://ai.metricool.com/mcp).",
+          command: 'https://ai.metricool.com/mcp',
+        },
+        {
+          title: 'Step 03 // Authorize Metricool OAuth Permissions',
+          note: 'Sign into Metricool when prompted and click Allow so ChatGPT can read analytics, best posting times & planner.',
+        },
+        {
+          title: 'Step 04 // Run Smoke-Test Prompt Before the Mega Prompt',
+          note: "Send 'Tell me which brands I have connected to Metricool' first to verify the live connection, then run the Mega Prompt.",
+        },
+      ],
+    },
+  },
+];

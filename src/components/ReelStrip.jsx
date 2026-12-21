@@ -1,123 +1,157 @@
 import { useEffect, useRef } from 'react';
-import { ArrowUpRight, InstagramLogo, Play, Terminal } from '@phosphor-icons/react';
+import { ArrowUpRight, BookOpenText, InstagramLogo, Terminal } from '@phosphor-icons/react';
 import { REEL_HIGHLIGHTS } from '../data/catalog';
 
-function ReelCard({ item, idx, onSelectHighlight, registerCardRef }) {
+function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef }) {
   const staggerDelay = `${(idx % REEL_HIGHLIGHTS.length) * -1.1}s`;
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    vid.defaultMuted = true;
+    vid.muted = true;
+    vid.play().catch(() => { });
+  }, [item.videoUrl]);
 
   return (
-    <button
+    <div
       ref={(el) => registerCardRef(idx, el)}
-      type="button"
-      onClick={() => onSelectHighlight(item)}
-      aria-label={`${item.title} — Inspect reel item`}
-      className={`reel-strip-card group relative shrink-0 w-[134px] sm:w-[158px] aspect-[9/16] rounded-[18px] bg-gradient-to-br ${item.gradient} text-left overflow-hidden shadow-[0_14px_30px_-16px_rgba(28,25,23,0.4)] border border-white/20 cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--accent)]`}
+      className={`reel-strip-card group relative shrink-0 w-[114px] sm:w-[158px] aspect-[9/16] rounded-[15px] sm:rounded-[18px] bg-gradient-to-br ${item.gradient} text-left overflow-hidden shadow-[0_12px_26px_-14px_rgba(28,25,23,0.38)] border border-white/20`}
     >
-      {item.videoUrl ? (
-        <video
-          src={item.videoUrl}
-          poster={item.posterUrl || undefined}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          className="w-full h-full object-cover pointer-events-none"
-        />
-      ) : (
-        <div className="absolute inset-0 p-3 flex flex-col justify-between pointer-events-none">
-          <div
-            aria-hidden="true"
-            className="reel-live-scene absolute inset-0 opacity-20 bg-[radial-gradient(#FFFDF9_1px,transparent_1px)] [background-size:12px_12px]"
-            style={{ animationDelay: staggerDelay }}
+      {/* Tapping card body opens the Reel on Instagram */}
+      <button
+        type="button"
+        onClick={() => onSelectHighlight(item)}
+        title={`${item.title} — Watch on Instagram (@opskitai)`}
+        aria-label={`${item.title} — Watch Reel on Instagram`}
+        className="block w-full h-full text-left cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+      >
+        {item.videoUrl ? (
+          <video
+            ref={videoRef}
+            src={item.videoUrl}
+            poster={item.posterUrl || undefined}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            className="w-full h-full object-cover pointer-events-none"
           />
+        ) : (
+          <div className="absolute inset-0 p-3 flex flex-col justify-between pointer-events-none">
+            <div
+              aria-hidden="true"
+              className="reel-live-scene absolute inset-0 opacity-20 bg-[radial-gradient(#FFFDF9_1px,transparent_1px)] [background-size:12px_12px]"
+              style={{ animationDelay: staggerDelay }}
+            />
 
-          <div className="relative z-10 space-y-1.5">
-            <div className="h-[2.5px] w-full rounded-full bg-white/20 overflow-hidden">
-              <div
-                className="reel-progress-bar h-full w-full rounded-full bg-[#FFFDF9]/90"
-                style={{ animationDelay: staggerDelay }}
-              />
+            <div className="relative z-10 space-y-1.5">
+              <div className="h-[2.5px] w-full rounded-full bg-white/20 overflow-hidden">
+                <div
+                  className="reel-progress-bar h-full w-full rounded-full bg-[#FFFDF9]/90"
+                  style={{ animationDelay: staggerDelay }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-1">
+                <span className="px-1.5 py-0.5 rounded-full bg-black/35 backdrop-blur-xs text-[9px] font-mono-code text-[#FFFDF9] border border-white/15 truncate">
+                  {item.tag}
+                </span>
+
+                <span
+                  aria-hidden="true"
+                  className="inline-flex items-end gap-[2px] h-2.5 px-1 py-0.5 rounded-full bg-black/30 shrink-0"
+                >
+                  <span className="reel-eq-1 w-[1.5px] h-2 rounded-full bg-[#FB923C]" />
+                  <span className="reel-eq-2 w-[1.5px] h-2 rounded-full bg-[#FFFDF9]" />
+                  <span className="reel-eq-3 w-[1.5px] h-2 rounded-full bg-[#FB923C]" />
+                </span>
+              </div>
             </div>
 
-            <div className="flex items-center justify-between gap-1">
-              <span className="px-1.5 py-0.5 rounded-full bg-black/35 backdrop-blur-xs text-[9px] font-mono-code text-[#FFFDF9] border border-white/15 truncate">
-                {item.tag}
-              </span>
+            <div
+              className="reel-live-scene relative z-10 my-auto rounded-lg bg-black/35 backdrop-blur-xs border border-white/15 p-2 space-y-1"
+              style={{ animationDelay: staggerDelay }}
+            >
+              <div className="flex items-center gap-1 text-[9px] font-mono-code text-[#FDECE3]/85">
+                <Terminal size={10} weight="bold" className="text-[#FB923C] shrink-0" aria-hidden="true" />
+                <span className="truncate">opskitai.dev</span>
+              </div>
+              <div className="font-mono-code text-[9px] leading-snug text-[#FFFDF9]/95 truncate">
+                $ {item.previewCmd || 'npm run dev'}
+              </div>
+              <div className="flex gap-1 pt-0.5">
+                <span className="h-0.5 flex-1 rounded-full bg-white/25" />
+                <span className="h-0.5 w-4 rounded-full bg-[#FB923C]/80" />
+              </div>
+            </div>
 
-              <span
-                aria-hidden="true"
-                className="inline-flex items-end gap-[2px] h-2.5 px-1 py-0.5 rounded-full bg-black/30 shrink-0"
-              >
-                <span className="reel-eq-1 w-[1.5px] h-2 rounded-full bg-[#FB923C]" />
-                <span className="reel-eq-2 w-[1.5px] h-2 rounded-full bg-[#FFFDF9]" />
-                <span className="reel-eq-3 w-[1.5px] h-2 rounded-full bg-[#FB923C]" />
-              </span>
+            <div className="relative z-10 pb-8">
+              <div className="text-[9px] font-mono-code text-[#FDECE3]/85 mb-0.5">
+                {item.metric}
+              </div>
+              <h3 className="font-display font-semibold text-xs sm:text-[13px] leading-snug text-[#FFFDF9] line-clamp-2">
+                {item.title}
+              </h3>
+              <div className="mt-1 inline-flex items-center gap-0.5 text-[9px] font-medium text-[#FDECE3]/90">
+                <span>Inspect</span>
+                <ArrowUpRight size={10} weight="bold" aria-hidden="true" />
+              </div>
             </div>
           </div>
+        )}
+      </button>
 
-          <div
-            className="reel-live-scene relative z-10 my-auto rounded-lg bg-black/35 backdrop-blur-xs border border-white/15 p-2 space-y-1"
-            style={{ animationDelay: staggerDelay }}
+      {/* Bottom Gradient + Setup Guide Pill Button & Instagram Reel Button */}
+      <div className="absolute inset-x-0 bottom-0 p-2 sm:p-2.5 flex items-center justify-between gap-1.5 bg-gradient-to-t from-black/65 via-black/20 to-transparent pointer-events-none">
+        {item.guideId ? (
+          <a
+            href={`#/item/${encodeURIComponent(item.guideId)}`}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onSelectGuide(item);
+            }}
+            title={`Open Setup Guide for ${item.title}`}
+            aria-label={`Open Setup Guide for ${item.title}`}
+            className="pointer-events-auto inline-flex items-center gap-1 h-5 sm:h-6 px-1.5 sm:px-2 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[#FFFDF9] text-[9px] sm:text-[10px] font-semibold shadow-md border border-white/35 transition-colors cursor-pointer shrink-0"
           >
-            <div className="flex items-center gap-1 text-[9px] font-mono-code text-[#FDECE3]/85">
-              <Terminal size={10} weight="bold" className="text-[#FB923C] shrink-0" aria-hidden="true" />
-              <span className="truncate">opskitai.dev</span>
-            </div>
-            <div className="font-mono-code text-[9px] leading-snug text-[#FFFDF9]/95 truncate">
-              $ {item.previewCmd || 'npm run dev'}
-            </div>
-            <div className="flex gap-1 pt-0.5">
-              <span className="h-0.5 flex-1 rounded-full bg-white/25" />
-              <span className="h-0.5 w-4 rounded-full bg-[#FB923C]/80" />
-            </div>
-          </div>
+            <BookOpenText className="w-2.5 h-2.5 sm:w-[11px] sm:h-[11px]" weight="bold" aria-hidden="true" />
+            <span>Guide</span>
+          </a>
+        ) : (
+          <span />
+        )}
 
-          <div className="relative z-10 pb-8">
-            <div className="text-[9px] font-mono-code text-[#FDECE3]/85 mb-0.5">
-              {item.metric}
-            </div>
-            <h3 className="font-display font-semibold text-xs sm:text-[13px] leading-snug text-[#FFFDF9] line-clamp-2">
-              {item.title}
-            </h3>
-            <div className="mt-1 inline-flex items-center gap-0.5 text-[9px] font-medium text-[#FDECE3]/90">
-              <span>Inspect</span>
-              <ArrowUpRight size={10} weight="bold" aria-hidden="true" />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Bottom Gradient + Compact Play & Instagram Badges */}
-      <div className="absolute inset-x-0 bottom-0 p-2.5 flex items-center justify-between gap-2 bg-gradient-to-t from-black/55 via-black/15 to-transparent pointer-events-none">
-        <span
-          aria-hidden="true"
-          className="w-6 h-6 rounded-full bg-[var(--accent)] text-[#FFFDF9] shadow-md border border-white/35 inline-flex items-center justify-center shrink-0"
-        >
-          <Play size={10} weight="fill" className="translate-x-[0.5px]" />
-        </span>
-
-        <span
-          aria-hidden="true"
-          className="w-6 h-6 rounded-full text-white shadow-md border border-white/35 inline-flex items-center justify-center shrink-0"
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectHighlight(item);
+          }}
+          title="Watch Reel on Instagram"
+          aria-label={`Watch ${item.title} Reel on Instagram`}
+          className="pointer-events-auto w-5 h-5 sm:w-6 sm:h-6 rounded-full text-white shadow-md border border-white/35 inline-flex items-center justify-center shrink-0 cursor-pointer hover:scale-105 transition-transform"
           style={{
             background: 'linear-gradient(135deg, #F58529 0%, #DD2A7B 50%, #8134AF 100%)',
           }}
         >
-          <InstagramLogo size={12} weight="bold" />
-        </span>
+          <InstagramLogo className="w-2.5 h-2.5 sm:w-3 sm:h-3" weight="bold" aria-hidden="true" />
+        </button>
       </div>
-    </button>
+    </div>
   );
 }
 
-export default function ReelStrip({ onSelectHighlight }) {
+export default function ReelStrip({ onSelectHighlight, onOpenGuide }) {
   const stageRef = useRef(null);
   const trackRef = useRef(null);
   const cardRefs = useRef([]);
   const didDragRef = useRef(false);
 
-  const items = [...REEL_HIGHLIGHTS, ...REEL_HIGHLIGHTS, ...REEL_HIGHLIGHTS];
+  const items = [...REEL_HIGHLIGHTS, ...REEL_HIGHLIGHTS];
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -138,7 +172,7 @@ export default function ReelStrip({ onSelectHighlight }) {
       loopSpan =
         cards.length > baseCount
           ? cards[baseCount].offsetLeft - cards[0].offsetLeft
-          : track.scrollWidth / 3;
+          : track.scrollWidth / 2;
     }
 
     let offset = 0;
@@ -203,7 +237,7 @@ export default function ReelStrip({ onSelectHighlight }) {
       const videos = track.querySelectorAll('video');
       videos.forEach((vid) => {
         if (isVisible) {
-          vid.play().catch(() => {});
+          vid.play().catch(() => { });
         } else {
           vid.pause();
         }
@@ -308,6 +342,16 @@ export default function ReelStrip({ onSelectHighlight }) {
     onSelectHighlight(item);
   }
 
+  function handleSelectGuide(item) {
+    if (didDragRef.current) {
+      didDragRef.current = false;
+      return;
+    }
+    if (item.guideId) {
+      onOpenGuide?.(item.guideId);
+    }
+  }
+
   return (
     <section
       aria-label="Featured 9:16 reels and live build previews"
@@ -325,7 +369,7 @@ export default function ReelStrip({ onSelectHighlight }) {
 
         <div
           ref={trackRef}
-          className="reel-strip-track flex items-center gap-4 sm:gap-6 py-2 px-3"
+          className="reel-strip-track flex items-center gap-3.5 sm:gap-6 py-2 px-4"
         >
           {items.map((item, idx) => (
             <ReelCard
@@ -333,6 +377,7 @@ export default function ReelStrip({ onSelectHighlight }) {
               item={item}
               idx={idx}
               onSelectHighlight={handleSelect}
+              onSelectGuide={handleSelectGuide}
               registerCardRef={(i, el) => {
                 cardRefs.current[i] = el;
               }}

@@ -9,21 +9,51 @@ import {
   Copy,
   Check,
   ArrowSquareOut,
+  EnvelopeSimple,
 } from '@phosphor-icons/react';
 import { resolveItemPrice } from '../utils/currency';
 import { getSafeExternalUrl } from '../utils/url';
+
+function buildCheckoutRedirectUrl(baseUrl, email, itemId) {
+  try {
+    const parsed = new URL(baseUrl, window.location.origin);
+    const host = parsed.hostname.toLowerCase();
+    if (host.includes('stripe.com')) {
+      parsed.searchParams.set('prefilled_email', email);
+      parsed.searchParams.set('client_reference_id', itemId);
+    } else if (host.includes('razorpay.com')) {
+      parsed.searchParams.set('email', email);
+      parsed.searchParams.set('item_id', itemId);
+    }
+    return parsed.toString();
+  } catch {
+    return baseUrl;
+  }
+}
+
+function generatePreviewOrderId() {
+  const bytes = new Uint8Array(4);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  }
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+  return `ORD-PREVIEW-${hex}`;
+}
 
 export default function CheckoutModal({
   item,
   currencyCode,
   onClose,
-  onSuccessUnlock,
+  onNotify,
 }) {
   const [method, setMethod] = useState(currencyCode === 'INR' ? 'upi' : 'card');
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState('');
   const [step, setStep] = useState('pay');
-  const [receiptToken, setReceiptToken] = useState('');
+  const [launchedUrl, setLaunchedUrl] = useState('');
+  const [previewOrderId, setPreviewOrderId] = useState('');
   const [copied, setCopied] = useState(false);
   const closeBtnRef = useRef(null);
 
@@ -31,6 +61,9 @@ export default function CheckoutModal({
     if (!item) return;
     setStep('pay');
     setEmailError('');
+    setLaunchedUrl('');
+    setPreviewOrderId('');
+    setCopied(false);
     setMethod(currencyCode === 'INR' ? 'upi' : 'card');
     const prevFocused = document.activeElement;
     closeBtnRef.current?.focus();
@@ -72,38 +105,38 @@ export default function CheckoutModal({
     e.preventDefault();
     const trimmed = email.trim();
     if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-      setEmailError('Enter a valid email address for your receipt and lifetime .zip access.');
-      return;
-    }
-
-    if (externalCheckoutUrl) {
-      window.open(externalCheckoutUrl, '_blank', 'noopener,noreferrer');
-      onClose();
+      setEmailError('Enter a valid email address for your download link and Order ID.');
       return;
     }
 
     setEmailError('');
-    setStep('verifying');
 
+    if (externalCheckoutUrl) {
+      const targetUrl = buildCheckoutRedirectUrl(externalCheckoutUrl, trimmed, item.id);
+      setLaunchedUrl(targetUrl);
+      setStep('opened');
+      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      onNotify?.(`Checkout opened — download will be emailed to ${trimmed}`);
+      return;
+    }
+
+    setStep('verifying');
     setTimeout(() => {
-      const token = `OPSKIT-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Date.now()
-        .toString(36)
-        .slice(-4)
-        .toUpperCase()}`;
-      setReceiptToken(token);
+      const orderId = generatePreviewOrderId();
+      setPreviewOrderId(orderId);
       setStep('success');
-      onSuccessUnlock(item, token, trimmed, price.formatted);
-    }, 900);
+      onNotify?.(`Preview order ${orderId} created for ${trimmed}`);
+    }, 700);
   }
 
-  async function copyToken() {
-    if (!receiptToken) return;
+  async function copyOrderId() {
+    if (!previewOrderId) return;
     try {
-      await navigator.clipboard.writeText(receiptToken);
+      await navigator.clipboard.writeText(previewOrderId);
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
-      // Ignore
+      // Ignore clipboard failures
     }
   }
 
@@ -167,9 +200,13 @@ export default function CheckoutModal({
                   className="field-input w-full h-10 sm:h-9 px-3 rounded-xl text-base sm:text-xs"
                   required
                 />
-                {emailError && (
+                {emailError ? (
                   <p role="alert" className="mt-1 text-[11px] text-[var(--danger)]">
                     {emailError}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-[10px] text-muted">
+                    Direct download link and Order ID are sent to this email right after payment.
                   </p>
                 )}
               </div>
@@ -207,16 +244,15 @@ export default function CheckoutModal({
               <div className="surface-inset rounded-xl p-2.5 text-[11px] text-secondary leading-relaxed">
                 {externalCheckoutUrl ? (
                   <span>
-                    Redirects securely to {isIndia ? 'Razorpay' : 'Stripe'} to complete your{' '}
-                    <strong className="text-primary">{price.formatted}</strong> order.
+                    Opens {isIndia ? 'Razorpay' : 'Stripe'} securely for{' '}
+                    <strong className="text-primary">{price.formatted}</strong>. After payment, your{' '}
+                    <strong className="text-primary">{item.archiveName}</strong> link arrives via email.
                   </span>
                 ) : (
                   <span>
-                    Demo mode: simulates confirmation and unlocks{' '}
-                    <strong className="text-primary">{item.archiveName}</strong> in Vault. Add{' '}
-                    <code className="font-mono-code">razorpayUrl</code> /{' '}
-                    <code className="font-mono-code">stripeUrl</code> in{' '}
-                    <code className="font-mono-code">catalog.js</code> for live payments.
+                    Preview mode: add <code className="font-mono-code">razorpayUrl</code> /{' '}
+                    <code className="font-mono-code">stripeUrl</code> and <code className="font-mono-code">r2Key</code> in{' '}
+                    <code className="font-mono-code">catalog.js</code> for live checkout and R2 email delivery.
                   </span>
                 )}
               </div>
@@ -239,20 +275,58 @@ export default function CheckoutModal({
                       <ArrowSquareOut size={13} weight="bold" aria-hidden="true" />
                     </>
                   ) : (
-                    <span>Pay &amp; Unlock {price.formatted}</span>
+                    <span>Preview Order {price.formatted}</span>
                   )}
                 </button>
               </div>
             </form>
           )}
 
+          {step === 'opened' && (
+            <div className="py-3 text-center space-y-3.5">
+              <div className="w-10 h-10 mx-auto rounded-full bg-[var(--accent-soft)] text-accent inline-flex items-center justify-center">
+                <EnvelopeSimple size={21} weight="duotone" aria-hidden="true" />
+              </div>
+              <div>
+                <h3 className="font-display font-bold text-base text-primary">
+                  Complete Payment in New Tab
+                </h3>
+                <p className="text-[11px] text-secondary mt-1 leading-relaxed">
+                  Once paid, we email your private download link and Order ID straight to{' '}
+                  <strong className="text-primary">{email}</strong>.
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                {launchedUrl && (
+                  <a
+                    href={launchedUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full inline-flex items-center justify-center gap-1.5 h-9 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-xs font-semibold transition-colors"
+                  >
+                    <span>Re-open Checkout Tab</span>
+                    <ArrowSquareOut size={13} weight="bold" aria-hidden="true" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-full h-9 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-primary text-xs font-medium transition-colors cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          )}
+
           {step === 'verifying' && (
             <div className="py-8 text-center space-y-2.5">
               <div className="w-8 h-8 mx-auto rounded-full border-2 border-[var(--accent)] border-t-transparent animate-spin" />
               <div className="font-display font-semibold text-sm text-primary">
-                Confirming payment signature...
+                Simulating email delivery...
               </div>
-              <p className="text-[11px] text-muted">Unlocking Vault access for {email}</p>
+              <p className="text-[11px] text-muted">Preparing preview receipt for {email}</p>
             </div>
           )}
 
@@ -262,19 +336,22 @@ export default function CheckoutModal({
                 <CheckCircle size={22} weight="fill" aria-hidden="true" />
               </div>
               <div>
-                <h3 className="font-display font-bold text-base text-primary">Unlocked in Vault!</h3>
-                <p className="text-[11px] text-secondary mt-0.5">
-                  Save your receipt token to recover this download anytime.
+                <h3 className="font-display font-bold text-base text-primary">
+                  Preview Order Ready
+                </h3>
+                <p className="text-[11px] text-secondary mt-0.5 leading-relaxed">
+                  With R2 + Resend keys configured, <strong className="text-primary">{item.archiveName}</strong> is emailed to{' '}
+                  <strong className="text-primary">{email}</strong> automatically after webhook confirmation.
                 </p>
               </div>
 
               <div className="surface-inset rounded-xl p-2.5 flex items-center justify-between gap-2">
                 <code className="font-mono-code text-[11px] font-semibold text-primary truncate">
-                  {receiptToken}
+                  {previewOrderId}
                 </code>
                 <button
                   type="button"
-                  onClick={copyToken}
+                  onClick={copyOrderId}
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--bg-elevated)] border border-hairline text-[11px] font-medium text-primary hover:text-accent shrink-0 cursor-pointer"
                 >
                   {copied ? (
@@ -285,7 +362,7 @@ export default function CheckoutModal({
                   ) : (
                     <>
                       <Copy size={12} weight="bold" aria-hidden="true" />
-                      <span>Copy</span>
+                      <span>Copy ID</span>
                     </>
                   )}
                 </button>
