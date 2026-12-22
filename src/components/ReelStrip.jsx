@@ -19,6 +19,13 @@ function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef
       ref={(el) => registerCardRef(idx, el)}
       className={`reel-strip-card group relative shrink-0 w-[114px] sm:w-[158px] aspect-[9/16] rounded-[15px] sm:rounded-[18px] bg-gradient-to-br ${item.gradient} text-left overflow-hidden shadow-[0_12px_26px_-14px_rgba(28,25,23,0.38)] border border-white/20`}
     >
+      {item.isLatest && (
+        <span className="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-[var(--accent)] text-[#FFFDF9] text-[8px] sm:text-[9px] font-semibold shadow-md border border-white/30 pointer-events-none">
+          <span className="w-1 h-1 rounded-full bg-[#FFFDF9] animate-pulse" aria-hidden="true" />
+          <span>Latest</span>
+        </span>
+      )}
+
       {/* Tapping card body opens the Reel on Instagram */}
       <button
         type="button"

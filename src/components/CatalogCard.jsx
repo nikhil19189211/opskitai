@@ -55,15 +55,24 @@ export default function CatalogCard({
             {item.category}
           </span>
 
-          <span
-            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-medium ${
-              isPaid
-                ? 'bg-[var(--accent-soft)] text-accent'
-                : 'bg-[var(--success-soft)] text-[var(--success)]'
-            }`}
-          >
-            {isPaid ? 'Paid' : 'Free'}
-          </span>
+          <div className="flex items-center gap-1.5">
+            {item.isLatest && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-semibold bg-[var(--accent)] text-[var(--accent-ink)] shadow-xs">
+                <span className="w-1 h-1 rounded-full bg-[var(--accent-ink)]" aria-hidden="true" />
+                Latest
+              </span>
+            )}
+
+            <span
+              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-medium ${
+                isPaid
+                  ? 'bg-[var(--accent-soft)] text-accent'
+                  : 'bg-[var(--success-soft)] text-[var(--success)]'
+              }`}
+            >
+              {isPaid ? 'Paid' : 'Free'}
+            </span>
+          </div>
         </div>
 
         {/* Clickable Title & Version */}

@@ -139,6 +139,13 @@ export default function ItemDetailPage({
           {/* Hero Detail Card */}
           <header className="lg:col-start-1 lg:row-start-1 surface-card rounded-[16px] sm:rounded-[20px] p-4 sm:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                {item.isLatest && (
+                  <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-semibold bg-[var(--accent)] text-[var(--accent-ink)] shadow-xs">
+                    <span className="w-1 h-1 rounded-full bg-[var(--accent-ink)]" aria-hidden="true" />
+                    Latest
+                  </span>
+                )}
+
                 <span className="inline-flex items-center px-2 sm:px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-medium bg-[var(--surface-muted)] text-secondary border border-hairline">
                   {item.category}
                 </span>

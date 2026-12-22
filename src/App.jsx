@@ -209,8 +209,18 @@ export default function App() {
   function triggerFreeDownload(item) {
     const safeUrl = getSafeExternalUrl(item.downloadUrl);
     if (safeUrl) {
-      window.open(safeUrl, '_blank', 'noopener,noreferrer');
-      showToast(`Starting download: ${item.archiveName}`);
+      if (safeUrl.startsWith('/')) {
+        const a = document.createElement('a');
+        a.href = safeUrl;
+        a.download = item.archiveName || safeUrl.split('/').pop() || 'opskitai-guide.pdf';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast(`Downloading ${a.download}`);
+      } else {
+        window.open(safeUrl, '_blank', 'noopener,noreferrer');
+        showToast(`Starting download: ${item.archiveName}`);
+      }
       return;
     }
 

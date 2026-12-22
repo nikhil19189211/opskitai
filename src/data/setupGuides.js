@@ -16,7 +16,8 @@ export const PDF_SETUP_GUIDES = [
     version: 'OpenJarvis',
     updatedAt: 'Dec 2026',
     license: 'Open Source (@opskitai Guide)',
-    archiveName: 'OpsKitAI-OpenUltron-Setup-Guide.txt',
+    archiveName: 'OpsKitAI-OpenUltron-Setup-Guide.pdf',
+    downloadUrl: '/guides/OpsKitAI-OpenUltron-Setup-Guide.pdf',
     fileSize: '2-Page Playbook',
     summary:
       "Say 'Ultron' and it answers out loud: controls desktop apps, checks Google Calendar, drafts Gmail, and sees your screen locally—built on Stanford OpenJarvis with free API tier + offline Ollama fallback.",
@@ -132,7 +133,8 @@ export const PDF_SETUP_GUIDES = [
     version: 'SDK v3',
     updatedAt: 'Dec 2026',
     license: 'Open Playbook (@opskitai)',
-    archiveName: 'OpsKitAI-CrazyGames-SDKv3-Guide.txt',
+    archiveName: 'OpsKitAI-CrazyGames-SDKv3-Guide.pdf',
+    downloadUrl: '/guides/OpsKitAI-CrazyGames-SDKv3-Guide.pdf',
     fileSize: '2-Page Playbook',
     summary:
       'Generate a playable HTML5 Canvas arcade game with free Claude or OpenCode, upload your ZIP cleanly to developer.crazygames.com, pass Basic Launch QA, and enable CrazyGames SDK v3 ad revenue share.',
@@ -246,6 +248,7 @@ window.CrazyGames.SDK.ad.requestAd("midgame", {
   },
   {
     id: 'n8n-gym-manager-guide',
+    isLatest: true,
     title: 'n8n Gym Manager Automation: Complete 9-Chapter Guide',
     category: 'Setup Guides',
     status: 'completed',
@@ -255,7 +258,8 @@ window.CrazyGames.SDK.ad.requestAd("midgame", {
     version: '9 Chapters',
     updatedAt: 'Dec 20, 2026',
     license: 'Open Playbook (@opskitai)',
-    archiveName: 'OpsKitAI-n8n-Gym-Manager-Guide.txt',
+    archiveName: 'OpsKitAI-n8n-Gym-Manager-Guide.pdf',
+    downloadUrl: '/guides/OpsKitAI-n8n-Gym-Manager-Guide.pdf',
     fileSize: '11-Page Ebook',
     summary:
       'Google Sheet, WhatsApp reminders, Razorpay payment tracking, aur daily owner report: ek gym ke liye poora n8n workflow system step by step, plus 9 chapters, copy-paste JS code & client proposal playbook.',
@@ -548,7 +552,8 @@ Support: Setup ke baad [X] din tak free bug fixes.`,
     version: '4-Day Guide',
     updatedAt: 'Dec 21, 2026',
     license: 'Open Playbook (@opskitai)',
-    archiveName: 'OpsKitAI-Holiday-Web-Cards-Guide.txt',
+    archiveName: 'OpsKitAI-Holiday-Web-Cards-Guide.pdf',
+    downloadUrl: '/guides/OpsKitAI-Holiday-Web-Cards-Guide.pdf',
     fileSize: '3-Page Playbook',
     summary:
       'Build a custom animated Holiday Web Card (live Canvas snowfall, glowing lights, tap-to-open reveal, Web Audio chime & custom URL params) in Free Claude, host free forever, and list on Fiverr & Upwork.',
@@ -692,7 +697,8 @@ Hi [Name], I saw you need a custom digital Christmas / New Year card. Instead of
     version: 'v0.8.0+',
     updatedAt: 'Dec 2026',
     license: 'MIT Open Source (@opskitai Guide)',
-    archiveName: 'OpsKitAI-Opensky-Windows-Guide.txt',
+    archiveName: 'OpsKitAI-Windows-OpenSky-Guide.pdf',
+    downloadUrl: '/guides/OpsKitAI-Windows-OpenSky-Guide.pdf',
     fileSize: '2-Page Playbook',
     summary:
       'Open-source Hindi + English voice & screen agent for Windows 10/11 (Opensky). Control Chrome, YouTube & desktop apps via Gemini Live, OpenAI, DeepSeek, or offline Ollama—API keys stay encrypted locally.',
@@ -799,7 +805,8 @@ ollama pull deepseek-r1
     version: '48h Window',
     updatedAt: 'Dec 2026',
     license: 'Official Activation Guide (@opskitai)',
-    archiveName: 'OpsKitAI-Meta-Muse-1B-Guide.txt',
+    archiveName: 'OpsKitAI-Meta-Muse-1B-Tokens-Guide.pdf',
+    downloadUrl: '/guides/OpsKitAI-Meta-Muse-1B-Tokens-Guide.pdf',
     fileSize: '2-Page Playbook',
     summary:
       'Step-by-step official activation guide to claim 1,000,000,000 lifetime Muse AI tokens for free—plus 4 ready-to-try invite codes inside your strict 48-hour signup window.',
@@ -904,7 +911,8 @@ Strict Time Limit      : Must redeem within 48 hours of creating account`,
     version: 'MIT · Swift 6',
     updatedAt: 'Dec 2026',
     license: 'MIT Open Source (@opskitai Guide)',
-    archiveName: 'OpsKitAI-Freefall-macOS-Guide.txt',
+    archiveName: 'OpsKitAI-Freefall-Skydive-Guide.pdf',
+    downloadUrl: '/guides/OpsKitAI-Freefall-Skydive-Guide.pdf',
     fileSize: '2-Page Playbook',
     summary:
       'Open-source macOS alternative to ₹9,000/mo OpenAI Skydive: talk or type commands so AI sees your live screen and acts—using local Ollama or Claude/Gemini/OpenAI with dry-run safety defaults.',
@@ -1018,7 +1026,8 @@ open app/build/Freefall.app
     version: '11 Skills',
     updatedAt: 'Dec 2026',
     license: 'MIT Open Source · Educational Only',
-    archiveName: 'OpsKitAI-Claude-DayTrader-Guide.txt',
+    archiveName: 'OpsKitAI-Claude-Day-Trader-Guide.pdf',
+    downloadUrl: '/guides/OpsKitAI-Claude-Day-Trader-Guide.pdf',
     fileSize: '2-Page Playbook',
     summary:
       'Install the open-source 11-skill AI trading desk into Claude Code with zero paid API keys and zero signups. Scan charts & news via free public feeds, then replay any setup 10,000 times before risking capital.',
@@ -1131,7 +1140,8 @@ Run /trader-budget and /trader-risk on this setup using max 1% account risk. Do 
     version: 'Official MCP',
     updatedAt: 'Dec 2026',
     license: 'Open Playbook (@opskitai)',
-    archiveName: 'OpsKitAI-ChatGPT-Metricool-Guide.txt',
+    archiveName: 'OpsKitAI-ChatGPT-Metricool-Guide.pdf',
+    downloadUrl: '/guides/OpsKitAI-ChatGPT-Metricool-Guide.pdf',
     fileSize: '2-Page Playbook',
     summary:
       "Link your Instagram Business/Creator profile via Metricool's official MCP connector (https://ai.metricool.com/mcp) so ChatGPT scans real 30-day analytics, finds winning hooks, and builds a 7-day Reels schedule.",
@@ -1236,6 +1246,7 @@ Present the full 7-day plan for my review FIRST. Do NOT schedule or publish post
   },
   {
     id: 'n8n-clinic-appointment-guide',
+    isLatest: true,
     title: 'n8n Clinic & Hospital Appointment Automation: 12-Chapter Guide',
     category: 'Setup Guides',
     status: 'completed',
@@ -1245,7 +1256,8 @@ Present the full 7-day plan for my review FIRST. Do NOT schedule or publish post
     version: '12 Chapters',
     updatedAt: 'Dec 22, 2026',
     license: 'Open Playbook (@opskitai)',
-    archiveName: 'OpsKitAI-n8n-Clinic-Appointment-Guide.txt',
+    archiveName: 'OpsKitAI-n8n-Clinic-Appointment-Guide.pdf',
+    downloadUrl: '/guides/OpsKitAI-n8n-Clinic-Appointment-Guide.pdf',
     fileSize: '7-Page Playbook',
     summary:
       'Complete 6-feature clinic & hospital appointment system in n8n + WhatsApp + Google Sheets: QR/WhatsApp booking, live OPD slots & token (A-17), 24h & 2h no-show reminders, PIN-locked Reception Dashboard, Day-7 follow-ups, multi-doctor schedules, Looker Studio report & Rs 15K–30K client playbook.',
@@ -1533,6 +1545,7 @@ return $('Get Doctors').all().map(i => i.json).filter(d => d.active === 'Yes').m
   },
   {
     id: 'birth-year-life-analysis-prompt',
+    isLatest: true,
     title: 'Birth Year Life Analysis: Past 5 Years + Next 5 Years Prompt',
     category: 'Setup Guides',
     status: 'completed',
@@ -1542,7 +1555,8 @@ return $('Get Doctors').all().map(i => i.json).filter(d => d.active === 'Yes').m
     version: 'Prompt + 3 Follow-Ups',
     updatedAt: 'Dec 21, 2026',
     license: 'Open Prompt (@opskitai)',
-    archiveName: 'OpsKitAI-Birth-Year-Life-Analysis-Prompt.txt',
+    archiveName: 'OpsKitAI-Birth-Year-Life-Analysis-Prompt.pdf',
+    downloadUrl: '/guides/OpsKitAI-Birth-Year-Life-Analysis-Prompt.pdf',
     fileSize: '3-Page Playbook',
     summary:
       'Copy the exact Birth Year Life Analysis prompt, replace [ENTER YOUR BIRTH YEAR] with your birth year, and follow the 4-step ChatGPT/Claude/Gemini workflow to map 2021–2026 lessons, 2027–2031 milestones, and a 90-day sprint.',
