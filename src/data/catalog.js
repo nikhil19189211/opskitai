@@ -148,6 +148,28 @@ export const REEL_HIGHLIGHTS = [
     href: 'https://www.instagram.com/reel/Dg7fNFvOshU/',
     guideId: 'chatgpt-metricool-guide',
   },
+  {
+    id: 'reel-10',
+    tag: 'Clinic SaaS',
+    title: 'n8n Clinic & Hospital Appointment Bot',
+    metric: '12 chapters',
+    gradient: 'from-[#0F766E] via-[#115E59] to-[#134E4A]',
+    videoUrl: '/reels/reel-10.mp4',
+    posterUrl: '/reels/reel-10.jpg',
+    href: 'https://www.instagram.com/reel/DhPkS9nu-fr/',
+    guideId: 'n8n-clinic-appointment-guide',
+  },
+  {
+    id: 'reel-11',
+    tag: 'AI Prompt',
+    title: 'Birth Year Life Analysis (5Y Past + 5Y Next)',
+    metric: 'Copy prompt',
+    gradient: 'from-[#1E293B] via-[#0F766E] to-[#1C1917]',
+    videoUrl: '/reels/reel-11.mp4',
+    posterUrl: '/reels/reel-11.jpg',
+    href: 'https://www.instagram.com/reel/DhM8vrsu9rn/',
+    guideId: 'birth-year-life-analysis-prompt',
+  },
 ];
 
 /**

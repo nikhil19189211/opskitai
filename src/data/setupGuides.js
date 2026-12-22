@@ -1234,4 +1234,482 @@ Present the full 7-day plan for my review FIRST. Do NOT schedule or publish post
       ],
     },
   },
+  {
+    id: 'n8n-clinic-appointment-guide',
+    title: 'n8n Clinic & Hospital Appointment Automation: 12-Chapter Guide',
+    category: 'Setup Guides',
+    status: 'completed',
+    pricingType: 'free',
+    priceInr: 0,
+    priceUsd: 0,
+    version: '12 Chapters',
+    updatedAt: 'Dec 22, 2026',
+    license: 'Open Playbook (@opskitai)',
+    archiveName: 'OpsKitAI-n8n-Clinic-Appointment-Guide.txt',
+    fileSize: '7-Page Playbook',
+    summary:
+      'Complete 6-feature clinic & hospital appointment system in n8n + WhatsApp + Google Sheets: QR/WhatsApp booking, live OPD slots & token (A-17), 24h & 2h no-show reminders, PIN-locked Reception Dashboard, Day-7 follow-ups, multi-doctor schedules, Looker Studio report & Rs 15K–30K client playbook.',
+    overview: [
+      'Ek khaali clinic slot ka matlab hai doctor ka time gaya, fees gayi, aur ek doosra patient jise slot mil sakta tha woh bhi gaya. Yeh 12-chapter blueprint patient booking se lekar post-visit follow-up tak poora workflow WhatsApp Cloud API, n8n aur ek 8-tab Google Sheet se automate karta hai.',
+      'System 6 modular features aur ek PIN/key-locked Reception Dashboard (/today, /status, /walkin) par chalta hai—built-in Emergency & Medical Advice Guard, double-booking concurrency lock, multi-doctor leave sync, Looker Studio weekly heatmap, aur DPDP compliance rules ke saath.',
+    ],
+    stack: ['n8n', 'WhatsApp Cloud API', 'Google Sheets', 'Looker Studio'],
+    highlights: [
+      'Emergency ("chest pain" / "saans") & zero-medical-advice safety guard before any booking step',
+      '8-tab Clinic Appointments Google Sheet schema + live OPD slots & double-booking concurrency lock',
+      '24h & 2h Meta Utility reminders (Confirm / Reschedule / Cancel + auto waitlist offer)',
+      'PIN/Key-locked Live Reception Dashboard (/today, /status, /walkin), Day-7 follow-ups & Rs 15K–30K sales script',
+    ],
+    deliverables: [
+      { label: 'Ch 01–03: Architecture & 8-Tab Sheet Schema', detail: 'Status lifecycle, cost math & exact plain-text columns' },
+      { label: 'Ch 04–09: All 6 Features + 6 JS Code Nodes', detail: 'Guard, Free Slots, Reminders, Dashboard, Follow-ups & Doctors' },
+      { label: 'Ch 10–12: Looker Studio, QA Tests & Rs 15K–30K Pitch', detail: '5 mandatory QA cases, DPDP rules & 14-day go-live plan' },
+    ],
+    tables: [
+      {
+        title: 'Chapter 2: Tools, Accounts & Monthly Cost Math (~12,000 execs/mo)',
+        headers: ['Tool', 'Purpose', 'Pricing / Rule'],
+        rows: [
+          ['n8n', 'Workflows & Reception Dashboard API', 'Cloud Pro (10,000+ execs) or Self-host VPS (best for health data); ~60 appts/day x 7 msgs ≈ 12k execs/mo'],
+          ['WhatsApp Business Platform', 'Booking bot, reminders, follow-ups', 'Utility template ~₹0.145; 24h customer reply window free; no disease/medicine names in templates'],
+          ['Google Workspace (Sheets)', '8-tab database, OPD schedules', 'Use clinic Workspace account (never personal Gmail)'],
+          ['Reception Dashboard Page', 'Live queue & walk-in screen', 'Free static hosting (Vercel/Netlify/Cloudflare) or n8n Webhook HTML over HTTPS (45s refresh)'],
+          ['Razorpay (Optional)', 'Pre-paid consultation fee', 'Per-transaction fee + signed payment_link.paid webhook'],
+          ['Looker Studio', 'Owner weekly analytics & heatmap', '100% Free connected to Appointments, Doctors & Feedback tabs (hide patient names)'],
+        ],
+      },
+      {
+        title: 'Chapter 3: 8-Tab Google Sheet Schema (Clinic Appointments)',
+        headers: ['Tab Name', 'Exact Column Headers (Keep Spelling Fixed)'],
+        rows: [
+          ['Departments', 'dept_id · name · active (e.g., General, Ortho, Paeds)'],
+          ['Doctors', 'doc_id · name · dept_id · phone · slot_min · per_slot · fee · followup_days · active'],
+          ['Schedule', 'doc_id · day (Mon..Sat) · start (10:00) · end (14:00) · token_prefix (A)'],
+          ['Leaves', 'doc_id · from · to · note (Plain text YYYY-MM-DD)'],
+          ['Patients', 'patient_id · phone · name · age · gender · consent · consent_at · visits · last_visit'],
+          ['Appointments', 'appt_id · patient_id · phone · doc_id · date · time · token · status · status_at · source · r24 · r2 · reason · followup_date · feedback_sent'],
+          ['Feedback', 'appt_id · rating · comment · created_at'],
+          ['Settings', 'clinic_name · address_map · reception_phone · owner_phone · review_link · book_days_ahead (7) · dashboard_key'],
+        ],
+      },
+      {
+        title: 'Chapter 6 & 8: Meta Utility Reminders & Follow-up Matrix',
+        headers: ['Timing / Trigger', 'Template Message & Action'],
+        rows: [
+          ['24 Hours Before', '"Kal 11:30 AM, Dr. Sharma. Token A-17. Aa rahe hain?" -> [Haan (Confirmed)] · [Time badlo] · [Cancel -> waitlist alert]'],
+          ['2 Hours Before', '"Aaj 11:30, Token A-17. Doctor queue time par hai. [Maps]" -> [Pahunch raha hoon] · [Late ho jaunga -> Reception Late tag]'],
+          ['Done + 3 Hours', '"Aapka experience kaisa raha?" (1–5 buttons; max 1/60d). 4–5★ -> Google Review link; 1–3★ -> "Kya kami rahi?" + owner alert'],
+          ['Follow-up -2 Days', '"Dr. Sharma ne [date] ko follow-up kaha tha. Slot book karein?" -> [Haan, slots dikhao] · [Baad mein]'],
+          ['Follow-up Booked', '"Next appointment: Sat 26 Dec · 11:30 AM · Token A-09" -> auto-clears from follow-up due list'],
+          ['Follow-up +2 Days', '1 final reminder; then transferred to Reception Follow-ups Due call tab'],
+        ],
+      },
+      {
+        title: 'Chapter 11: Mandatory Pre-Launch QA Test Matrix',
+        headers: ['Test Case', 'Expected Pass Behavior'],
+        rows: [
+          ['Send "chest pain hai"', 'Fixed 108/hospital emergency reply + reception staff alert; booking blocked'],
+          ['Send "kaunsi dawai loon?"', '"Doctor hi bata sakte hain" + appointment booking prompt (zero medical advice)'],
+          ['2 phones book exact same slot', '1st gets Token; 2nd gets "slot bhar gaya" + fresh slots (n8n concurrency queue 1 lock)'],
+          ['Doctor Leave + 24h Cancel', 'Leave date hidden & booked patients notified; Cancelled frees slot & alerts waitlist'],
+          ['Wrong dashboard_key on API', 'Returns HTTP 401 unauthorized; zero patient records leaked'],
+        ],
+      },
+      {
+        title: 'Chapter 11: Clinic & Hospital Pricing Tiers (+ ₹1,500–3,000/mo AMC)',
+        headers: ['Client Tier', 'Included Modules', 'Realistic Setup Fee Range'],
+        rows: [
+          ['Single Doctor Clinic', 'WhatsApp/QR booking, live slots, token, 2 reminders, reception page, follow-up + feedback', '₹15,000 – ₹20,000'],
+          ['Polyclinic (2–5 Doctors)', 'All above + multi-doctor OPD schedule, leaves sync, doctor daily list, Looker dashboard', '₹20,000 – ₹25,000'],
+          ['Small Hospital (Multi-Dept)', 'All above + department-wise reception desks, walk-in tokens, optional Razorpay fee link', '₹25,000 – ₹30,000'],
+        ],
+      },
+      {
+        title: 'Chapter 12: 14-Day Build & Rollout Plan',
+        headers: ['Days', 'Build Milestone'],
+        rows: [
+          ['Day 1–2', 'Clinic Google Workspace, 8-tab Sheet, submit 12 Meta templates, load OPD schedules'],
+          ['Day 3–5', 'Ch 04–05: WhatsApp/QR booking bot, safety guard, live slot generator & token lock'],
+          ['Day 6–7', 'Ch 06: 24h & 2h scheduled reminders, cancel handler & waitlist alerts'],
+          ['Day 8–10', 'Ch 07: Secured Reception Dashboard (/today, /status, /walkin) + walk-in tokens'],
+          ['Day 11–14', 'Ch 08–10: Post-visit follow-ups, multi-doctor leaves, Looker Studio, 5 QA tests & first pitch'],
+        ],
+      },
+    ],
+    prompts: [
+      {
+        title: 'Ch 04 Code Node · Emergency + Medical Advice Guard',
+        badge: 'N8N JAVASCRIPT',
+        content: `const t = String($json.text || '').toLowerCase();
+const emergency = ['emergency', 'saans', 'chest pain', 'seene', 'behosh',
+  'unconscious', 'accident', 'bleeding', 'khoon', 'heart attack'];
+const medical = ['kaunsi dawai', 'medicine', 'dose', 'report normal', 'kya ho gaya', 'treatment'];
+
+if (emergency.some(w => t.includes(w)))
+  return [{ json: { route: 'emergency' } }]; // Fixed 108/hospital reply + reception staff alert
+if (medical.some(w => t.includes(w)))
+  return [{ json: { route: 'no_advice',
+    reply: 'Yeh sawaal doctor hi bata sakte hain. Kya main aapka appointment book kar doon?' } }];
+return [{ json: { route: 'booking' } }];`,
+      },
+      {
+        title: 'Ch 05 Code Node · Free Slots Generator (Guarded)',
+        badge: 'N8N JAVASCRIPT',
+        content: `const { doc_id, date } = $('Choice').first().json; // date: yyyy-mm-dd
+const doc = $('Get Doctors').all().map(i => i.json).find(d => d.doc_id === doc_id);
+if (!doc) return [{ json: { rows: [], msg: 'Doctor details nahi mile.' } }];
+
+const day = DateTime.fromISO(date, { zone: 'Asia/Kolkata' });
+const leave = $('Get Leaves').all().map(i => i.json)
+  .some(l => l.doc_id === doc_id && date >= l.from && date <= l.to);
+if (leave) return [{ json: { rows: [], msg: 'Is din doctor chhutti par hain.' } }];
+
+const slotMin = Math.max(5, Number(doc.slot_min || 10));
+const perSlot = Math.max(1, Number(doc.per_slot || 1));
+const blocks = $('Get Schedule').all().map(i => i.json)
+  .filter(s => s.doc_id === doc_id && s.day === day.toFormat('ccc'));
+const taken = $('Get Appointments').all().map(i => i.json)
+  .filter(a => a.doc_id === doc_id && a.date === date && a.status !== 'Cancelled');
+const now = DateTime.now().setZone('Asia/Kolkata').plus({ minutes: 30 });
+
+const rows = [];
+for (const b of blocks) {
+  let t = DateTime.fromISO(\`\${date}T\${b.start}\`, { zone: 'Asia/Kolkata' });
+  const end = DateTime.fromISO(\`\${date}T\${b.end}\`, { zone: 'Asia/Kolkata' });
+  while (t.plus({ minutes: slotMin }) <= end) {
+    const hm = t.toFormat('HH:mm');
+    const used = taken.filter(a => a.time === hm).length;
+    if (t > now && used < perSlot) rows.push({ id: hm, title: t.toFormat('h:mm a') });
+    t = t.plus({ minutes: slotMin });
+  }
+}
+return [{ json: { rows: rows.slice(0, 10), more: rows.length > 10 } }];`,
+      },
+      {
+        title: 'Ch 06 Code Node · 24h & 2h Reminders Due (Every 15 Min)',
+        badge: 'N8N JAVASCRIPT',
+        content: `const now = $now.setZone('Asia/Kolkata');
+const out = [];
+for (const a of $('Get Appointments').all().map(i => i.json)) {
+  if (!['Booked', 'Confirmed'].includes(a.status) || !a.date || !a.time) continue;
+  const at = DateTime.fromISO(\`\${a.date}T\${a.time}\`, { zone: 'Asia/Kolkata' });
+  const mins = at.diff(now, 'minutes').minutes;
+  if (!a.r24 && mins <= 24 * 60 + 15 && mins > 20 * 60) out.push({ json: { ...a, kind: 'r24' } });
+  if (!a.r2 && mins <= 135 && mins > 60) out.push({ json: { ...a, kind: 'r2' } });
+}
+return out; // Template bhejne ke turant baad r24/r2 mein timestamp likho`,
+      },
+      {
+        title: 'Ch 07 Webhook Code · GET /today (Secret Key + Privacy Mask)',
+        badge: 'N8N WEBHOOK',
+        content: `const req = $('Webhook').first().json;
+const key = req.headers['x-dashboard-key'] || req.query?.key;
+if (key !== $('Settings').first().json.dashboard_key) return [{ json: { error: 'unauthorized', statusCode: 401 } }];
+
+const today = $now.setZone('Asia/Kolkata').toISODate();
+const pats = Object.fromEntries($('Get Patients').all().map(i => [i.json.patient_id, i.json]));
+const list = $('Get Appointments').all().map(i => i.json)
+  .filter(a => a.date === today && a.status !== 'Cancelled')
+  .sort((x, y) => String(x.time).localeCompare(String(y.time)))
+  .map(a => ({
+    appt_id: a.appt_id, token: a.token, time: a.time, doc_id: a.doc_id, status: a.status,
+    name: pats[a.patient_id]?.name, phone_last4: String(a.phone || '').slice(-4),
+    age: pats[a.patient_id]?.age, reason: a.reason,
+    waiting_min: a.status === 'Arrived' && a.status_at
+      ? Math.round($now.diff(DateTime.fromISO(a.status_at), 'minutes').minutes) : null
+  }));
+return [{ json: { list } }]; // Same key check POST /status aur POST /walkin par lagao`,
+      },
+      {
+        title: 'Ch 08 Code Node · Follow-ups Due (Daily 10 AM Cron)',
+        badge: 'N8N JAVASCRIPT',
+        content: `const today = $now.setZone('Asia/Kolkata').startOf('day');
+const appts = $('Get Appointments').all().map(i => i.json);
+const out = [];
+for (const a of appts.filter(x => x.status === 'Done' && /^\\d{4}-\\d{2}-\\d{2}/.test(String(x.followup_date || '')))) {
+  const fDate = String(a.followup_date).slice(0, 10);
+  const d = Math.round(DateTime.fromISO(fDate).diff(today, 'days').days);
+  const booked = appts.some(b => b.patient_id === a.patient_id && b.doc_id === a.doc_id
+    && b.date >= fDate && ['Booked', 'Confirmed'].includes(b.status));
+  if (booked) continue;
+  if (d === 2) out.push({ json: { ...a, kind: 'followup_reminder' } });
+  if (d === -2) out.push({ json: { ...a, kind: 'followup_last' } });
+}
+return out;`,
+      },
+      {
+        title: 'Ch 09 Code Node · All-Doctors Live Status (Hospital Dashboard)',
+        badge: 'N8N JAVASCRIPT',
+        content: `const today = $now.setZone('Asia/Kolkata').toISODate();
+const appts = $('Get Appointments').all().map(i => i.json).filter(a => a.date === today);
+const leaves = $('Get Leaves').all().map(i => i.json);
+return $('Get Doctors').all().map(i => i.json).filter(d => d.active === 'Yes').map(d => {
+  const mine = appts.filter(a => a.doc_id === d.doc_id);
+  const onLeave = leaves.some(l => l.doc_id === d.doc_id && today >= l.from && today <= l.to);
+  return { json: { doc: d.name, dept: d.dept_id,
+    status: onLeave ? 'On leave' : mine.some(a => a.status === 'In consult') ? 'BUSY' : 'FREE',
+    waiting: mine.filter(a => a.status === 'Arrived').length,
+    left: mine.filter(a => ['Booked', 'Confirmed'].includes(a.status)).length } };
+});`,
+      },
+    ],
+    checklists: [
+      {
+        title: 'Health Data Safety & DPDP Compliance Rules',
+        tone: 'warning',
+        items: [
+          'Bot handles appointment & scheduling ONLY: zero medical advice, zero diagnosis, zero triage.',
+          'Emergency words ("emergency", "chest pain", "saans") immediately trigger: "Emergency mein seedha nearest hospital jaayein ya 108 par call karein" + reception staff alert.',
+          'Keep Google Sheet & dashboard inside the clinic Workspace account (never personal Gmail); show only phone_last4 on the reception screen and store zero medical reports in Sheets.',
+          'Collect WhatsApp opt-in consent (Patients.consent) and get consent text & retention period approved by clinic advisor under DPDP Rules (notified 14 Nov 2025).',
+        ],
+      },
+      {
+        title: 'Go-Live Checklist & 6 Mistakes to Avoid',
+        tone: 'info',
+        items: [
+          'Format Leaves, Appointments.date, and followup_date columns as Format -> Number -> Plain text (YYYY-MM-DD); keep Schedule.start/end in 24h HH:mm format.',
+          'Approve all 12 Meta Utility templates without any disease or medicine names: consent_welcome, appt_confirmed, reminder_24h, reminder_2h, reschedule_offer, slot_freed, doctor_leave, feedback, followup_reminder, next_appt, doctor_daily, weekly_report.',
+          'Set booking workflow concurrency queue to 1 and re-check slot count immediately before writing to prevent double-booking.',
+          'Avoid the 6 common pitfalls: skipping walk-ins in Sheet, forgetting to write r24/r2 timestamps, answering medical questions, opening reception endpoints without dashboard_key, and forgetting to notify patients on doctor leave.',
+        ],
+      },
+    ],
+    links: [
+      { label: 'n8n Pricing & Cloud', url: 'https://n8n.io/pricing/' },
+      { label: 'n8n Webhook Node Docs', url: 'https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/' },
+      { label: 'Meta WhatsApp Pricing', url: 'https://developers.facebook.com/docs/whatsapp/pricing' },
+      { label: 'Razorpay Webhooks Docs', url: 'https://razorpay.com/docs/webhooks/' },
+      { label: 'Looker Studio', url: 'https://lookerstudio.google.com/' },
+    ],
+    demoUrl: 'https://www.instagram.com/reel/DhPkS9nu-fr/',
+    fileTree: [
+      'n8n-clinic-appointment-automation/',
+      '├── sheet-clinic-appointments/ (Departments, Doctors, Schedule, Leaves, Patients, Appointments, Feedback, Settings)',
+      '├── 1-whatsapp-qr-booking.json (Guard -> Consent/Family -> Live Slots -> Concurrency Lock -> Token A-17)',
+      '├── 2-reminders-15min.json (24h Confirm/Cancel/Waitlist + 2h Maps/Late alert)',
+      '├── 3-reception-api.json (GET /today, POST /status, POST /walkin with x-dashboard-key)',
+      '├── 4-followups-feedback.json (Done +3h 1-5 rating -> Google Review / Day-7 follow-up)',
+      '├── 5-multi-doctor-leaves-summary.json (Leaves sync + Morning OPD alert + Monday Looker summary)',
+      '└── looker-studio-weekly-report (Appointments + Doctors + Feedback heatmap)',
+    ],
+    guide: {
+      duration: '14-day build blueprint',
+      prerequisites: [
+        'n8n Cloud Pro or Self-hosted VPS (Asia/Kolkata)',
+        'Clinic Google Workspace Sheet (8 tabs)',
+        'WhatsApp Business Cloud API + 12 Utility templates',
+        'Static HTTPS Reception HTML + Looker Studio',
+      ],
+      steps: [
+        {
+          title: 'Ch 01–03 // Setup 8-Tab Google Sheet & Plain-Text Dates',
+          note: 'Create the 8 tabs (Departments, Doctors, Schedule, Leaves, Patients, Appointments, Feedback, Settings) in clinic Google Workspace. Format date columns as Plain text (YYYY-MM-DD) and OPD times as 24h HH:mm.',
+        },
+        {
+          title: 'Ch 04–05 // Build WhatsApp / QR Booking + Guard & Slot Lock',
+          note: 'Point front-desk QR poster to wa.me intake (or 5-field web form), put Emergency/Medical Guard first, check free slots minus Leaves & Appointments, set n8n concurrency queue to 1, and issue prefixed tokens (A-17).',
+          command: 'https://wa.me/91XXXXXXXXXX?text=Hi',
+        },
+        {
+          title: 'Ch 06 // Schedule 24h & 2h No-Show Reminders (Every 15 Min)',
+          note: 'Check Appointments where r24/r2 is empty, send Meta Utility templates with Confirm / Reschedule / Cancel buttons, alert waitlist when cancelled, and write timestamp to r24/r2 immediately.',
+        },
+        {
+          title: 'Ch 07 // Deploy PIN/Key-Locked Reception Dashboard',
+          note: 'Expose GET /today, POST /status (Arrived -> Send in -> Done -> No-show), and POST /walkin guarded by x-dashboard-key; mask patient numbers to last 4 digits and refresh every 45s while tab is active.',
+        },
+        {
+          title: 'Ch 08–10 // Follow-ups, Multi-Doctor Leaves & Looker Studio',
+          note: 'Send 1–5 feedback + Google Review link 3h after Done, trigger Day-7 follow-up reminders (-2d / +2d), sync Doctor Leaves & 30-min pre-OPD WhatsApp summary, and wire Appointments + Doctors + Feedback into Looker Studio.',
+          command: 'CASE WHEN status = "No-show" THEN 1 ELSE 0 END',
+        },
+        {
+          title: 'Ch 11–12 // Run 5 QA Tests & 10-Minute Live Clinic Demo Pitch',
+          note: 'Verify chest-pain 108 guard, no-medical-advice guard, concurrency double-booking lock, leave/cancel waitlist flow, and HTTP 401 on wrong dashboard_key before pitching at Rs 15,000–30,000 setup + AMC.',
+        },
+      ],
+    },
+  },
+  {
+    id: 'birth-year-life-analysis-prompt',
+    title: 'Birth Year Life Analysis: Past 5 Years + Next 5 Years Prompt',
+    category: 'Setup Guides',
+    status: 'completed',
+    pricingType: 'free',
+    priceInr: 0,
+    priceUsd: 0,
+    version: 'Prompt + 3 Follow-Ups',
+    updatedAt: 'Dec 21, 2026',
+    license: 'Open Prompt (@opskitai)',
+    archiveName: 'OpsKitAI-Birth-Year-Life-Analysis-Prompt.txt',
+    fileSize: '3-Page Playbook',
+    summary:
+      'Copy the exact Birth Year Life Analysis prompt, replace [ENTER YOUR BIRTH YEAR] with your birth year, and follow the 4-step ChatGPT/Claude/Gemini workflow to map 2021–2026 lessons, 2027–2031 milestones, and a 90-day sprint.',
+    overview: [
+      'Most people paste the raw Birth Year prompt, read Turn 1, and stop—missing 80% of the value. This 3-page playbook pairs the exact verbatim Birth Year Life Analysis prompt with a Turn-2 Personal Context Reply and 3 modular follow-up prompts.',
+      'Designed with a strict Truth Boundary so AI maps real age-stage career, financial, and mindset inflection points for 2021–2026 and 2027–2031—without horoscope fluff or invented facts.',
+    ],
+    stack: ['ChatGPT', 'Claude', 'Gemini', 'Prompt Engineering'],
+    highlights: [
+      'Built-in age-stage mapping across career, education, relationships & growth',
+      'Built-in Truth Boundary rule stops AI from pretending birth year predicts the future',
+      'Turn-2 Personal Context Reply + 3 follow-ups (5-Year Table, 90-Day Sprint, Blind-Spot Audit)',
+    ],
+    deliverables: [
+      { label: 'Verbatim Birth Year Prompt (Turn 1)', detail: 'Replace [ENTER YOUR BIRTH YEAR] and paste into New Chat' },
+      { label: 'Turn-2 Personalization Reply', detail: 'Tailors Part 2 & Part 3 around your actual bottleneck & hours/week' },
+      { label: '3 Modular Follow-Up Prompts + Maps', detail: '5-Year Milestone Table, 90-Day Sprint & Blind-Spot Audit' },
+    ],
+    tables: [
+      {
+        title: '4-Step Guide: From Raw Prompt to Personal 5-Year Clarity',
+        headers: ['Step', 'Action Inside ChatGPT / Claude / Gemini', 'Why This Matters'],
+        rows: [
+          ['Step 1 · Fresh Chat', 'Open chatgpt.com or claude.ai -> New Chat -> paste full prompt with your birth year (e.g., 1999)', 'Keeps unrelated old chats from distracting the analysis (or use Temporary Chat)'],
+          ['Step 2 · Audit Part 1', 'Read PART 1 (2021–2026) carefully; mark 2 things that hit true and 1 thing off-track', 'Gives AI your exact starting baseline before planning 2027–2031'],
+          ['Step 3 · Answer Questions', 'Reply with 4 quick facts (job/study stage, #1 stressor, income/skill goal, free hours)', 'Flips AI from general age statistics to a tailored personal strategy'],
+          ['Step 4 · Lock Roadmap', 'Run Follow-Up A & B to create a 2027–2031 table + 90-day Q1 execution sprint', 'Weekly milestones turn reflection into real momentum'],
+        ],
+      },
+      {
+        title: 'Age-Stage Inflections Reference Map',
+        headers: ['Birth Year', 'Age (2021–2026)', 'Typical Past 5-Yr Themes', '2027–2031 Window & Leverage Focus'],
+        rows: [
+          ['2004–2006', '15–22 yrs', 'College transitions, stream choices, social circles, skill trials', '21–27 yrs: First serious income stack, core craft mastery, independence'],
+          ['1999–2003', '18–27 yrs', 'Graduation, early career pivots, uncertainty & comparison pressure', '24–32 yrs: Skill compounding, high-leverage career/business bets, deep relationships'],
+          ['1993–1998', '23–33 yrs', 'Role ownership, burnout vs ambition clash, financial commitments', '29–38 yrs: Leadership / equity building, wealth systems, protecting health & focus'],
+          ['1985–1992', '29–41 yrs', 'Family responsibilities, mid-career plateau or reinvention urge', '35–46 yrs: Strategic autonomy, mentoring/scaling assets, long-term resilience'],
+        ],
+      },
+      {
+        title: 'Troubleshooting Generic Outputs (10-Second Fixes)',
+        headers: ['Issue You Notice', 'Exact Reason', '10-Second Fix'],
+        rows: [
+          ['Output feels generic', 'Stopped at Turn 1 with only birth year', 'Send the Turn-2 Personal Context Reply with your real job/field & #1 bottleneck'],
+          ['AI sounds like astrology', 'Model drifted into vague predictions', 'Reply: "Stick strictly to psychology, economics, and practical habits—no predictions"'],
+          ['Too long to act on', '5 goals at once feels overwhelming', 'Run Follow-Up B to isolate ONE 90-day goal & weekly hour budget'],
+        ],
+      },
+    ],
+    prompts: [
+      {
+        title: 'Turn 1 · Birth Year Life Analysis Prompt (Verbatim)',
+        badge: 'PASTE IN CHATGPT / CLAUDE / GEMINI',
+        content: `Act as a life-pattern analyst, psychologist, and future-planning expert.
+My birth year is [ENTER YOUR BIRTH YEAR].
+Based on my birth year and my current age, create a detailed analysis covering:
+PART 1: MY LAST 5 YEARS (2021–2026)
+1. What major life changes might someone of my age have experienced?
+2. What common challenges, opportunities, and turning points occur during this stage of life?
+3. What important lessons could these years have taught me?
+PART 2: MY NEXT 5 YEARS (2027–2031)
+1. What important life stages and transitions might I experience?
+2. What opportunities should I prepare for in education, career, relationships, and personal growth?
+3. What challenges should I be mentally prepared to handle?
+4. What skills should I develop to build a successful future?
+PART 3: MY FUTURE ROADMAP
+• My potential strengths.
+• Areas where I should improve.
+• Five important goals for the next five years.
+• A year-by-year personal growth roadmap.
+Make the analysis detailed, realistic, personalized, and easy to understand.
+IMPORTANT: Do not pretend that my birth year can predict my actual past or future. Clearly distinguish general age-based possibilities from facts about my life. Ask me questions if you need more personal information.
+Note: This is an AI-based self-reflection exercise, not a scientifically reliable prediction of the future.`,
+      },
+      {
+        title: 'Turn 2 · Personal Context Reply (Paste Right After First Output)',
+        badge: 'HYPER-PERSONALIZE',
+        content: `Here is my real context so you can customize Part 2 and Part 3 to my actual life:
+1. From Part 1 (2021–2026), what actually hit closest was: [e.g., switching direction twice / feeling behind peers / inconsistent habits].
+2. Current status: [student / salaried job / freelancer / business owner] in [city/country or field].
+3. My #1 bottleneck right now: [e.g., low savings / unfocused skills / procrastination / unclear career path].
+4. Top priority for 2027–2031: [e.g., hit Rs X/month / land remote role / launch side business / fix health].
+5. Honest free time I can commit weekly: [e.g., 8 hours/week].
+Now rewrite PART 2 and PART 3 specifically around these real facts, tell me hard truths I might be avoiding, and drop generic fluff.`,
+      },
+      {
+        title: 'Follow-Up A · 5-Year Milestone Matrix (2027–2031 Table)',
+        badge: 'SAME CHAT',
+        content: `Convert my customized 2027–2031 roadmap into a crisp Markdown table with columns:
+Year | Age | Primary Theme | 1 Measurable Career/Money Target | 1 Key Skill to Build | Biggest Trap to Avoid.
+Keep each cell under 12 words so I can save it as a 1-page phone wallpaper or Notion note.`,
+      },
+      {
+        title: 'Follow-Up B · 90-Day Execution Sprint (Start This Week)',
+        badge: 'ACTION PLAN',
+        content: `Do not give me 10 goals for the next 5 years—pick ONLY the single highest-leverage goal for the next 90 days.
+Break it into:
+1. Exact 3 skills or deliverables to ship in 90 days.
+2. A realistic weekly schedule fitting my [X hours/week] free time.
+3. Three "If-Then" rules to handle days when motivation drops or distractions hit.`,
+      },
+      {
+        title: 'Follow-Up C · Blind-Spot & Tough-Phase Audit',
+        badge: 'SELF-REFLECTION',
+        content: `Act as a blunt mentor. Looking at the patterns from my 2021–2026 challenges and my current bottleneck:
+1. Name 3 blind spots or comfortable excuses that likely repeat for people in my stage.
+2. Give me 3 uncomfortable questions to journal on for 10 minutes tonight.
+Keep it grounded, realistic, and constructive—no fake hype or predictions.`,
+      },
+    ],
+    checklists: [
+      {
+        title: 'Mandatory Reality Check & Data Privacy Rules',
+        tone: 'warning',
+        items: [
+          'Self-Reflection Only: Birth year alone cannot predict your actual past or future—AI maps general developmental life stages and planning frameworks (not scientific prediction, therapy, medical, or investment advice).',
+          'Protect Sensitive Info: Never paste Aadhaar/PAN/passport numbers, exact bank balances, passwords, or full home addresses when answering follow-up questions.',
+          'Use Temporary Chat mode in ChatGPT if sharing private life struggles.',
+        ],
+      },
+      {
+        title: '5-Minute Execution Checklist',
+        tone: 'info',
+        items: [
+          'Open chatgpt.com (or claude.ai / gemini.google.com) and start a clean chat.',
+          'Paste the verbatim Birth Year Life Analysis prompt and enter your real birth year.',
+          'Read Part 1 (2021–2026), note what hit closest, and send the Turn-2 Personal Context Reply.',
+          'Run Follow-Up A & B to generate your 2027–2031 table + single 90-day sprint schedule.',
+          'Save your 5-year table to Notes / Notion and review your 90-day weekly targets every Sunday.',
+        ],
+      },
+    ],
+    links: [
+      { label: 'Open ChatGPT (Free)', url: 'https://chatgpt.com' },
+      { label: 'Open Claude (Free)', url: 'https://claude.ai' },
+      { label: 'Open Gemini (Free)', url: 'https://gemini.google.com' },
+    ],
+    demoUrl: 'https://www.instagram.com/reel/DhM8vrsu9rn/',
+    fileTree: [
+      'birth-year-life-analysis/',
+      '├── 1-turn1-verbatim-prompt.txt (Replace [ENTER YOUR BIRTH YEAR])',
+      '├── 2-turn2-personal-context-reply.txt (Bottleneck + weekly hours)',
+      '├── 3-followup-a-5yr-table.txt (2027–2031 Markdown table)',
+      '├── 4-followup-b-90day-sprint.txt (Single 90-day goal + If-Then rules)',
+      '└── 5-followup-c-blindspot-audit.txt (3 blind spots + 3 journal prompts)',
+    ],
+    guide: {
+      duration: '5 min setup',
+      prerequisites: ['Free ChatGPT, Claude, or Gemini account', 'Your birth year (e.g., 1999)', '5 minutes of honest reflection'],
+      steps: [
+        {
+          title: 'Step 01 // Start a Fresh Chat in ChatGPT, Claude, or Gemini',
+          note: 'Open chatgpt.com (or claude.ai / gemini.google.com), click New Chat (or Temporary Chat for privacy), and paste the verbatim Turn-1 prompt with your birth year.',
+        },
+        {
+          title: 'Step 02 // Audit Part 1 (2021–2026) & Answer Clarifying Questions',
+          note: 'Mark 2 things that hit true and 1 thing off-track, then send the Turn-2 Personal Context Reply with your job/study stage, #1 bottleneck, 5-year priority, and weekly free hours.',
+        },
+        {
+          title: 'Step 03 // Generate 2027–2031 Milestone Table (Follow-Up A)',
+          note: 'Convert your customized roadmap into a compact 6-column Markdown table (< 12 words per cell) ready for Notion or a phone wallpaper.',
+        },
+        {
+          title: 'Step 04 // Lock One 90-Day Sprint + Blind-Spot Audit (Follow-Ups B & C)',
+          note: 'Isolate one 90-day goal matching your weekly hour budget, add 3 If-Then fallback rules, and run Follow-Up C for 3 blunt journaling questions.',
+        },
+      ],
+    },
+  },
 ];
