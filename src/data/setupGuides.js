@@ -1726,4 +1726,286 @@ Keep it grounded, realistic, and constructive—no fake hype or predictions.`,
       ],
     },
   },
+  {
+    id: 'clipip-trial-reels-guide',
+    isLatest: true,
+    title: 'Earn From Clipip Using Instagram Trial Reels: 5-Step Guide',
+    category: 'Setup Guides',
+    status: 'completed',
+    pricingType: 'free',
+    priceInr: 0,
+    priceUsd: 0,
+    version: '5-Step Playbook',
+    updatedAt: 'Dec 23, 2026',
+    license: 'Open Playbook (@opskitai)',
+    archiveName: 'OpsKitAI-Clipip-Trial-Reels-Guide.pdf',
+    downloadUrl: '/guides/OpsKitAI-Clipip-Trial-Reels-Guide.pdf',
+    fileSize: '3-Page Playbook',
+    summary:
+      'Step-by-step setup guide to connect a 500+ follower public Instagram Professional account to Clipip (by Influish Private Limited) via Meta OAuth, customize ready campaign clips in <30s, publish with the Trial toggle ON so your main grid stays clean, and withdraw UPI payouts.',
+    overview: [
+      'Clipip hosts brand-funded creator reward pools (e.g., ₹50,000 pool at ₹1 per 100 eligible unique views) with pre-approved raw clips inside Reels Inside—zero filming needed.',
+      'Pairing Clipip with Instagram Trial Reels sends clips exclusively to non-followers first, keeping your main profile grid and Reels tab clean while Meta OAuth tracks eligible unique views (Reach) for UPI/bank wallet payouts.',
+    ],
+    stack: ['Clipip App', 'Instagram Trial Reels', 'Meta OAuth', 'UPI Payout'],
+    highlights: [
+      'Main feed & Reels tab stay clean—Trial Reels distribute to non-followers first',
+      'Official Meta / Instagram OAuth connection (never enter IG passwords in third-party forms)',
+      'Under-30s clip customization inside Make It Yours (1080x1920, Zero Watermark option)',
+      'Direct UPI / linked Indian bank account withdrawal once views verify',
+    ],
+    deliverables: [
+      { label: 'Step 01: IG Pre-Flight Check', detail: 'Public Professional (Creator/Business) + 500+ followers + green Account Status' },
+      { label: 'Steps 02–04: Clipip OAuth & Trial Publish', detail: 'Official app links, <30s clip export & exact Trial toggle rules' },
+      { label: 'Step 05: View Attribution & Fixes', detail: 'Unique Reach payout rules, 72h option & troubleshooting' },
+    ],
+    tables: [
+      {
+        title: 'How Earnings Are Calculated & Withdrawn',
+        headers: ['Stage', 'What Happens', 'Timing & Rules'],
+        rows: [
+          ['1. Non-Follower Test', 'Instagram serves your Trial Reel to non-followers only', 'First 24 hours determine initial non-follower push'],
+          ['2. Unique View Count', 'Clipip syncs eligible Unique Views (Reach) via Meta API', 'Repeat views by the same user do not count twice'],
+          ['3. 72h Auto-Share Option', 'Optional Instagram setting to share winning Trials to main feed', 'Keep on Trial if testing; promote only if it fits your niche'],
+          ['4. Wallet Credit', 'Earnings calculate (e.g., 10,000 unique views @ ₹1/100 = ₹100)', 'Credited after campaign pool closes & views verify'],
+          ['5. Withdrawal', 'Withdraw verified Clipip Wallet balance directly', 'Supports UPI and linked Indian bank accounts'],
+        ],
+      },
+      {
+        title: 'Troubleshooting: Missing Trial Toggle or Views Not Updating',
+        headers: ['Issue', 'Exact Checks & Fix'],
+        rows: [
+          ['Trial Reels Toggle Missing', 'Update Instagram to latest Play Store / App Store build; confirm Public + Professional (Creator/Business); verify Settings -> Account Status shows green checkmarks under What can be recommended.'],
+          ['Views Not Updating in Clipip', 'Wait for Meta Insights batch sync (~24h for full Trial metrics); verify mandatory caption/tags match the brief and reconnect Meta OAuth if expired.'],
+        ],
+      },
+    ],
+    prompts: [
+      {
+        title: 'IG Pre-Flight & Publish Quick Spec',
+        badge: 'CHECKLIST SPEC',
+        content: `IG PRE-FLIGHT CHECKLIST:
+[Public Profile: ON] · [Account Type: Creator / Business] · [Followers: 500+] · [Account Status: Eligible]
+
+IG PUBLISH SCREEN:
+[Caption + Required Tags: PASTED] · [Trial Toggle: ON] · [Main Grid: HIDDEN] -> Tap Share`,
+      },
+    ],
+    checklists: [
+      {
+        title: 'Critical Attribution & Payout Rules',
+        tone: 'warning',
+        items: [
+          'CRITICAL: Never delete or archive your published Trial Reel while the campaign pool is active—it breaks Meta API attribution and can void pending earnings.',
+          'Payouts depend strictly on eligible unique views (Reach) verified by Instagram, not raw repeat loops; always check each campaign cap and rules before posting.',
+          'Pro Tip: Change the opening 1.5s hook color, crop slightly, or add crisp bold captions inside Make It Yours so Instagram treats each Trial Reel as fresh content.',
+        ],
+      },
+    ],
+    links: [
+      { label: 'Clipip Official Website', url: 'https://clipip.in' },
+      { label: 'Clipip Android (Google Play)', url: 'https://play.google.com/store/apps/details?id=in.clipip.app' },
+      { label: 'Clipip iOS (App Store)', url: 'https://apps.apple.com/app/clipip-clipping-platform/id6736463991' },
+      { label: 'Instagram Trial Reels Docs', url: 'https://help.instagram.com' },
+    ],
+    fileTree: [
+      'clipip-trial-reels-workflow/',
+      '├── 1-instagram-professional-public (500+ followers + green Account Status)',
+      '├── 2-clipip-app-meta-oauth (Official Android/iOS app -> Connect Instagram)',
+      '├── 3-featured-campaigns-make-it-yours (<30s 1080x1920 clip customization)',
+      '└── 4-ig-trial-toggle-on-publish (Main Grid: OFF -> 24h sync -> UPI withdraw)',
+    ],
+    guide: {
+      duration: '10 min setup',
+      prerequisites: [
+        'Public Instagram Professional account (Creator or Business)',
+        '500+ followers & green Account Status (200+ for native Trial Reels)',
+        'Official Clipip app (Android / iOS)',
+      ],
+      steps: [
+        {
+          title: 'Step 01 // Switch to Public Professional Account & Verify Trial Eligibility',
+          note: 'Open Instagram -> Profile -> Menu -> Account type and tools -> Switch to professional account (Creator or Business), turn Private account OFF, and confirm Settings -> Account Status shows green checkmarks.',
+        },
+        {
+          title: 'Step 02 // Install Official Clipip App & Connect via Meta OAuth',
+          note: 'Download Clipip (Influish Private Limited), sign up with mobile + OTP, tap Connect Instagram, and approve insights/profile permissions inside the official Meta OAuth popup.',
+        },
+        {
+          title: 'Step 03 // Join a Featured Campaign & Customize Clip (<30s)',
+          note: 'Open Home -> Featured Campaigns, check Total Budget, Remaining Pool, Payout Rate & mandatory tags -> Join Free -> pick a clip inside Reels Inside -> customize inside Make It Yours (1080x1920).',
+        },
+        {
+          title: 'Step 04 // Publish With Trial Toggle ON (Keep Live Until Pool Closes)',
+          note: 'Paste exact campaign caption, hashtags & @mentions, switch the Trial toggle ON (shown to non-followers first, hidden from Main Grid), tap Share, and never delete or archive the Reel while the pool is active.',
+        },
+        {
+          title: 'Step 05 // Track Unique Views & Withdraw to UPI / Bank',
+          note: 'Unique Reach syncs via Meta Insights (~24h lag). Once the campaign closes and views verify, withdraw your Clipip Wallet balance directly to UPI or linked bank.',
+        },
+      ],
+    },
+  },
+  {
+    id: 'instagram-wrap-meta-ai-guide',
+    isLatest: true,
+    title: 'Build Your 4-Card Instagram Wrap With Meta AI (Zero-Password)',
+    category: 'Setup Guides',
+    status: 'completed',
+    pricingType: 'free',
+    priceInr: 0,
+    priceUsd: 0,
+    version: 'JSON + Meta AI',
+    updatedAt: 'Dec 23, 2026',
+    license: 'Open Playbook (@opskitai)',
+    archiveName: 'OpsKitAI-Instagram-Wrap-Meta-AI-Guide.pdf',
+    downloadUrl: '/guides/OpsKitAI-Instagram-Wrap-Meta-AI-Guide.pdf',
+    fileSize: '4-Page Playbook',
+    summary:
+      'Turn your real 2026 Instagram activity (total likes, #1 most-liked profile, 3 AM scroll peak, saved posts) into a 4-Card Instagram Story Wrap using official Meta Accounts Center JSON exports, a 100% offline Python counter, and Meta AI—without sharing your password.',
+    overview: [
+      'Instagram has no native Wrapped button, and Meta AI chat cannot query raw private database totals (likes_media_likes) out-of-the-box due to privacy locks—if prompted blind, it guesses.',
+      'This 5-step playbook gives you two safe paths: Track A (30s quick roast in Meta AI) and Track B (export official JSON via Meta Accounts Center, compute exact 2026 totals locally with a 20-line standard-library Python script, then generate a viral 4-card Story Wrap).',
+    ],
+    stack: ['Meta Accounts Center', 'Python 3', 'Meta AI', 'Instagram JSON'],
+    highlights: [
+      '100% password-free & zero leak risk—script runs completely offline on liked_posts.json',
+      'Includes verified 20-line Python script (ig_wrap_stats.py) using standard library only',
+      'Ready-to-paste 4-Card Instagram Story Roast Prompt for meta.ai or IG DM',
+      'Fast export guide (skip Photos/Videos in Accounts Center so ZIP compiles in minutes)',
+    ],
+    deliverables: [
+      { label: 'Step 01–02: Accounts Center JSON Export', detail: 'Exact settings to export Likes, Comments & Saved quickly' },
+      { label: 'Step 03: Offline Python Stats Counter', detail: 'ig_wrap_stats.py extracts total 2026 likes, top 3 accounts & peak hour' },
+      { label: 'Step 04–05: 4-Card Meta AI Prompt + Fixes', detail: 'Story layout guide, troubleshooting & security rules' },
+    ],
+    tables: [
+      {
+        title: 'Two Official Ways to Generate Your Wrap',
+        headers: ['Track', 'How It Works', 'Best For'],
+        rows: [
+          ['Track A · Quick Meta AI Chat (30s)', 'Open Meta AI inside IG DM / Search or meta.ai and paste the 4-Card Roast Prompt with estimates or satirical mode', 'Fast creative Stories when you already know your habits'],
+          ['Track B · Real 2026 Stats (JSON)', 'Export official JSON via Accounts Center -> run local ig_wrap_stats.py -> paste exact counts into the Meta AI prompt', '100% exact 2026 like total, #1 profile & peak scroll hour'],
+        ],
+      },
+      {
+        title: 'Output: 4-Card Instagram Story Wrap Spec',
+        headers: ['Card', 'Headline Hook', 'Data Source', 'Story Layout Tip'],
+        rows: [
+          ['Card 01 · Likes', '2026 Scary Heart Count', 'liked_posts.json 2026 count', 'Big bold number center + pink heart pill'],
+          ['Card 02 · No. 1', 'Exposed: Most-Liked Profile', 'Top title in Counter', 'Blur/tease @handle for reply engagement'],
+          ['Card 03 · Obsession', '3 AM Scroll + Saved Topics', 'Peak timestamp hour + saved_posts.json', 'Horizontal 3-bar progress meters (92% / 74% / 58%)'],
+          ['Card 04 · Roast', 'Your 2026 Savage Nickname', 'Generated by Meta AI prompt', 'Dark card contrast + "Add Yours" IG Story sticker'],
+        ],
+      },
+      {
+        title: 'Step 05: Troubleshooting Quick Fixes',
+        headers: ['Issue', 'Exact Cause & 10-Second Fix'],
+        rows: [
+          ["Can't find liked_posts.json?", 'Re-run Accounts Center export and make sure Format is switched from HTML to JSON before tapping Start export.'],
+          ['Only seeing 300 likes?', 'In-app Your activity -> Likes caps at your 300 most recent likes. Use Accounts Center Export for full-year totals.'],
+          ['Meta AI gives fake stats?', 'Meta AI cannot bypass account privacy permissions on chat. Paste your Step 03 Python counts directly into the prompt.'],
+        ],
+      },
+    ],
+    prompts: [
+      {
+        title: 'Step 03 · Local Python Stats Counter (ig_wrap_stats.py)',
+        badge: '100% OFFLINE PYTHON',
+        content: `import json
+from collections import Counter
+from datetime import datetime
+
+with open("liked_posts.json", "r", encoding="utf-8") as f:
+    raw = json.load(f)
+
+entries = raw.get("likes_media_likes", []) if isinstance(raw, dict) else raw
+likes_2026, accounts, hours = 0, Counter(), Counter()
+
+for entry in entries:
+    acct = entry.get("title") or "unknown"
+    for item in entry.get("string_list_data", []):
+        ts = item.get("timestamp")
+        dt = datetime.fromtimestamp(ts) if ts else None
+        if dt and dt.year == 2026:
+            likes_2026 += 1
+            accounts[acct] += 1
+            hours[dt.strftime("%I:00 %p")] += 1
+
+print("CARD 1 - Total 2026 Likes:", likes_2026)
+print("CARD 2 - Top 3 Most-Liked:", accounts.most_common(3))
+print("CARD 3 - Peak Scroll Hours:", hours.most_common(3))`,
+      },
+      {
+        title: 'Step 04 · 4-Card Instagram Wrap Prompt for Meta AI',
+        badge: 'PASTE IN META.AI / IG DM',
+        content: `Act as my unfiltered 2026 Instagram Wrap analyst & comedy roast writer.
+Build a crisp, shareable 4-Card Instagram Story Wrap using these real stats from my year:
+- Total 2026 Likes: [e.g. 14,820 or "estimate based on typical heavy user"]
+- #1 Most-Liked Account: [e.g. @username from Step 03]
+- Top Peak Scroll Hour & Obsessions: [e.g. 03:00 AM, AI Reels & Saved Carousels]
+
+Format the output strictly into 4 high-impact Cards ready for Instagram Stories:
+1) CARD 01 — TOTAL LIKES: Display my exact 2026 likes headline + 1 witty 8-word reality check on how fast my thumb moved this year.
+2) CARD 02 — NO. 1 EXPOSED: Spotlight my #1 most-liked profile/vibe + a funny stat badge about why they won my feed.
+3) CARD 03 — ALL-YEAR OBSESSION: Rank my top 3 2026 scroll obsessions with % breakdown and call out my peak late-night hour.
+4) CARD 04 — SAVAGE NICKNAME ROAST: Give me one iconic 2–4 word Savage 2026 Nickname (e.g., "3 AM Reel Gremlin") + a sharp 2-line roast I can screenshot cleanly.
+
+Keep every line punchy, human, modern, zero corporate jargon, and zero hashtags.`,
+      },
+    ],
+    checklists: [
+      {
+        title: 'Security Warning & Pre-Share Story Checklist',
+        tone: 'warning',
+        items: [
+          'NEVER enter your Instagram username/password or 2FA codes into "InstaWrap" websites or Chrome extensions that ask for live login—this risks account theft or Meta security locks.',
+          'Check Card 02 before posting: blur or crop sensitive @handles if keeping private.',
+          'Delete the raw downloaded Meta .zip from your Downloads folder after running ig_wrap_stats.py.',
+          'Pro Creator Angle: Post Card 01 + Card 04 back-to-back with an Add Yours sticker ("Drop your 2026 IG Nickname") + Poll ("Guess my #1?").',
+        ],
+      },
+    ],
+    links: [
+      { label: 'Official Meta AI Web', url: 'https://www.meta.ai' },
+      { label: 'Meta Accounts Center', url: 'https://accountscenter.instagram.com' },
+      { label: 'Instagram Web Settings', url: 'https://www.instagram.com' },
+      { label: 'Instagram Help Center', url: 'https://help.instagram.com' },
+    ],
+    fileTree: [
+      'your_instagram_activity/',
+      '├── likes/liked_posts.json      # Exact post/reel likes, account titles & timestamps',
+      '├── likes/liked_comments.json   # Comment hearts given across 2026',
+      '├── saved/saved_posts.json      # Saved Reels & Carousels obsession topics',
+      '├── comments/post_comments_1.json # Written comments history',
+      '└── ig_wrap_stats.py            # Offline standard-library Python counter',
+    ],
+    guide: {
+      duration: '5 min setup',
+      prerequisites: [
+        'Instagram account linked in Meta Accounts Center',
+        'Python 3 (for Track B offline JSON stats)',
+        'Meta AI (inside Instagram DM/Search or meta.ai)',
+      ],
+      steps: [
+        {
+          title: 'Step 01 // Verify Meta Accounts Center Link',
+          note: 'Open Instagram -> Profile -> Menu -> Accounts Center -> Connected experiences and confirm your IG profile is linked to your Meta account.',
+        },
+        {
+          title: 'Step 02 // Export Real 2026 Activity as JSON (Skip Media)',
+          note: 'Accounts Center -> Your information and permissions -> Export your information -> Export to device -> Specific types (Likes, Comments, Saved, Story interactions ONLY — skip Photos/Videos) -> Format: JSON -> Start export.',
+        },
+        {
+          title: 'Step 03 // Run Offline Python Counter Next to liked_posts.json',
+          note: 'Unzip Meta archive, place ig_wrap_stats.py beside your_instagram_activity/likes/liked_posts.json, and run locally so zero personal files upload anywhere.',
+          command: 'python ig_wrap_stats.py',
+        },
+        {
+          title: 'Step 04 // Paste Counts into the 4-Card Meta AI Prompt',
+          note: 'Open meta.ai or Meta AI chat in Instagram, paste your Card 1–3 counts into the prompt, generate the 4 cards, and clean up the downloaded .zip afterward.',
+        },
+      ],
+    },
+  },
 ];
