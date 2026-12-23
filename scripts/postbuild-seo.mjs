@@ -41,8 +41,12 @@ function replaceTagAttr(html, regex, replacement) {
   return regex.test(html) ? html.replace(regex, replacement) : html;
 }
 
-function injectRootContent(templateHtml, innerHtml) {
-  return templateHtml.replace('<div id="root"></div>', `<div id="root">${innerHtml}</div>`);
+function injectNoscriptContent(templateHtml, innerHtml) {
+  return replaceTagAttr(
+    templateHtml,
+    /<noscript>[\s\S]*?<\/noscript>/,
+    `<noscript>${innerHtml}</noscript>`
+  );
 }
 
 function renderItemPreHtml(item, canonicalUrl) {
@@ -134,7 +138,7 @@ function buildItemHtml(baseHtml, item) {
     `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>`
   );
 
-  return injectRootContent(html, renderItemPreHtml(item, canonicalUrl));
+  return injectNoscriptContent(html, renderItemPreHtml(item, canonicalUrl));
 }
 
 function buildHomeHtml(baseHtml) {
@@ -153,7 +157,7 @@ function buildHomeHtml(baseHtml) {
     </main>
   `.trim();
 
-  return injectRootContent(baseHtml, preHtml);
+  return injectNoscriptContent(baseHtml, preHtml);
 }
 
 function build404Html(baseHtml) {
@@ -164,7 +168,7 @@ function build404Html(baseHtml) {
     /<meta\s+name="robots"\s+content="[^"]*"\s*\/>/,
     '<meta name="robots" content="noindex, nofollow" />'
   );
-  return injectRootContent(
+  return injectNoscriptContent(
     html,
     '<main style="max-width:600px;margin:4rem auto;padding:1rem;font-family:system-ui,sans-serif;color:#1C1917;"><h1>404 — Page Not Found</h1><p><a href="/">Return to OpsKitAI Catalog</a></p></main>'
   );

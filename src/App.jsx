@@ -23,9 +23,9 @@ import Header from './components/Header';
 import Hero from './components/Hero';
 import ReelStrip from './components/ReelStrip';
 import CatalogCard from './components/CatalogCard';
+import ItemDetailPage from './components/ItemDetailPage';
 import Footer from './components/Footer';
 
-const ItemDetailPage = lazy(() => import('./components/ItemDetailPage'));
 const CheckoutModal = lazy(() => import('./components/CheckoutModal'));
 
 const SITE_ORIGIN = 'https://opskitai.pages.dev';
@@ -388,26 +388,14 @@ export default function App() {
         )}
 
         {activeItemId ? (
-          <Suspense
-            fallback={
-              <div className="py-16 px-4 sm:px-6 lg:px-8">
-                <div className="max-w-[1140px] mx-auto surface-card rounded-[20px] p-6 animate-pulse space-y-3">
-                  <div className="h-4 w-28 rounded bg-[var(--surface-muted)]" />
-                  <div className="h-7 w-2/3 rounded bg-[var(--surface-muted)]" />
-                  <div className="h-4 w-full rounded bg-[var(--surface-muted)]" />
-                </div>
-              </div>
-            }
-          >
-            <ItemDetailPage
-              item={activeDetailItem}
-              currencyCode={currencyState.code}
-              onBack={navigateHome}
-              onSelectItem={navigateToItem}
-              onBuyOrDownload={handleBuyOrDownload}
-              onNotify={showToast}
-            />
-          </Suspense>
+          <ItemDetailPage
+            item={activeDetailItem}
+            currencyCode={currencyState.code}
+            onBack={navigateHome}
+            onSelectItem={navigateToItem}
+            onBuyOrDownload={handleBuyOrDownload}
+            onNotify={showToast}
+          />
         ) : (
           <>
             <Hero
