@@ -6,6 +6,8 @@ import {
   useMemo,
   useDeferredValue,
   useCallback,
+  lazy,
+  Suspense,
 } from 'react';
 import { Stack, MagnifyingGlass, Sparkle, CheckCircle, EnvelopeSimple, X } from '@phosphor-icons/react';
 import { CATALOG_ITEMS, CATEGORIES } from './data/catalog';
@@ -21,9 +23,16 @@ import Header from './components/Header';
 import Hero from './components/Hero';
 import ReelStrip from './components/ReelStrip';
 import CatalogCard from './components/CatalogCard';
-import ItemDetailPage from './components/ItemDetailPage';
-import CheckoutModal from './components/CheckoutModal';
 import Footer from './components/Footer';
+
+const ItemDetailPage = lazy(() => import('./components/ItemDetailPage'));
+const CheckoutModal = lazy(() => import('./components/CheckoutModal'));
+
+const SITE_ORIGIN = 'https://opskitai.pages.dev';
+const DEFAULT_TITLE = 'OpsKitAI — Resources, Setup Guides & Projects';
+const DEFAULT_DESCRIPTION =
+  'Explore real project folder trees, follow copy-paste setup guides, grab free projects, and buy production-ready projects by @opskitai.';
+const DEFAULT_ROBOTS = 'index, follow, max-image-preview:large, max-snippet:-1';
 
 function getPaymentBannerFromLocation() {
   if (typeof window === 'undefined') return null;
@@ -86,8 +95,13 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
-  // Sync browser Back/Forward & hash navigation
+  // Normalize legacy `#/item/<id>` hash URLs cleanly and sync Back/Forward navigation
   useEffect(() => {
+    const legacyMatch = window.location.hash.match(/^#\/item\/([^/?#]+)/);
+    if (legacyMatch) {
+      window.history.replaceState({}, '', `/item/${encodeURIComponent(decodeURIComponent(legacyMatch[1]))}`);
+    }
+
     function handleRouteChange() {
       const nextId = getItemIdFromLocation();
       setActiveItemId(nextId);
@@ -108,26 +122,44 @@ export default function App() {
     [activeItemId]
   );
 
-  // Update page title for current view
+  // Sync title, description, canonical URL, and noindex state on client route changes
   useEffect(() => {
+    const setMetaContent = (selector, value) => {
+      const el = document.querySelector(selector);
+      if (el) el.setAttribute('content', value);
+    };
+    const canonicalEl = document.querySelector('link[rel="canonical"]');
+
     if (activeItemId && activeDetailItem) {
+      const pageUrl = `${SITE_ORIGIN}/item/${encodeURIComponent(activeDetailItem.id)}`;
       document.title = `${activeDetailItem.title} — OpsKitAI`;
+      setMetaContent('meta[name="description"]', activeDetailItem.summary || DEFAULT_DESCRIPTION);
+      setMetaContent('meta[name="robots"]', DEFAULT_ROBOTS);
+      if (canonicalEl) canonicalEl.setAttribute('href', pageUrl);
     } else if (activeItemId) {
-      document.title = `Not Found — OpsKitAI`;
+      document.title = 'Item Not Found — OpsKitAI';
+      setMetaContent('meta[name="robots"]', 'noindex, nofollow');
+      if (canonicalEl) canonicalEl.setAttribute('href', `${SITE_ORIGIN}/`);
     } else {
-      document.title = 'OpsKitAI — Resources, Setup Guides & College Projects';
+      document.title = DEFAULT_TITLE;
+      setMetaContent('meta[name="description"]', DEFAULT_DESCRIPTION);
+      setMetaContent('meta[name="robots"]', DEFAULT_ROBOTS);
+      if (canonicalEl) canonicalEl.setAttribute('href', `${SITE_ORIGIN}/`);
     }
   }, [activeItemId, activeDetailItem]);
 
   const navigateToItem = useCallback((itemId) => {
-    window.location.hash = `/item/${encodeURIComponent(itemId)}`;
+    const targetPath = `/item/${encodeURIComponent(itemId)}`;
+    if (window.location.pathname !== targetPath || window.location.hash) {
+      window.history.pushState({ itemId }, '', targetPath);
+    }
     setActiveItemId(itemId);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
   const navigateHome = useCallback(() => {
-    if (window.location.hash) {
-      window.location.hash = '/';
+    if (window.location.pathname !== '/' || window.location.hash) {
+      window.history.pushState({}, '', '/');
     }
     setActiveItemId(null);
   }, []);
@@ -356,14 +388,26 @@ export default function App() {
         )}
 
         {activeItemId ? (
-          <ItemDetailPage
-            item={activeDetailItem}
-            currencyCode={currencyState.code}
-            onBack={navigateHome}
-            onSelectItem={navigateToItem}
-            onBuyOrDownload={handleBuyOrDownload}
-            onNotify={showToast}
-          />
+          <Suspense
+            fallback={
+              <div className="py-16 px-4 sm:px-6 lg:px-8">
+                <div className="max-w-[1140px] mx-auto surface-card rounded-[20px] p-6 animate-pulse space-y-3">
+                  <div className="h-4 w-28 rounded bg-[var(--surface-muted)]" />
+                  <div className="h-7 w-2/3 rounded bg-[var(--surface-muted)]" />
+                  <div className="h-4 w-full rounded bg-[var(--surface-muted)]" />
+                </div>
+              </div>
+            }
+          >
+            <ItemDetailPage
+              item={activeDetailItem}
+              currencyCode={currencyState.code}
+              onBack={navigateHome}
+              onSelectItem={navigateToItem}
+              onBuyOrDownload={handleBuyOrDownload}
+              onNotify={showToast}
+            />
+          </Suspense>
         ) : (
           <>
             <Hero
@@ -502,12 +546,16 @@ export default function App() {
 
       <Footer />
 
-      <CheckoutModal
-        item={checkoutModalItem}
-        currencyCode={currencyState.code}
-        onClose={() => setCheckoutModalItem(null)}
-        onNotify={showToast}
-      />
+      {checkoutModalItem && (
+        <Suspense fallback={null}>
+          <CheckoutModal
+            item={checkoutModalItem}
+            currencyCode={currencyState.code}
+            onClose={() => setCheckoutModalItem(null)}
+            onNotify={showToast}
+          />
+        </Suspense>
+      )}
 
       {/* Live Toast */}
       {toastMsg && (

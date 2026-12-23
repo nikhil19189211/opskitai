@@ -39,11 +39,10 @@ function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef
             ref={videoRef}
             src={item.videoUrl}
             poster={item.posterUrl || undefined}
-            autoPlay
             muted
             loop
             playsInline
-            preload="metadata"
+            preload="none"
             className="w-full h-full object-cover pointer-events-none"
           />
         ) : (
@@ -115,7 +114,7 @@ function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef
       <div className="absolute inset-x-0 bottom-0 p-2 sm:p-2.5 flex items-center justify-between gap-1.5 bg-gradient-to-t from-black/65 via-black/20 to-transparent pointer-events-none">
         {item.guideId ? (
           <a
-            href={`#/item/${encodeURIComponent(item.guideId)}`}
+            href={`/item/${encodeURIComponent(item.guideId)}`}
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -170,12 +169,17 @@ export default function ReelStrip({ onSelectHighlight, onOpenGuide }) {
 
     let loopSpan = 0;
     let stageWidth = 0;
-    let cardCenters = [];
+    let cardBounds = [];
+    let cardVideos = [];
 
     function measure() {
       stageWidth = stage.clientWidth || window.innerWidth;
       const cards = cardRefs.current.filter(Boolean);
-      cardCenters = cards.map((el) => el.offsetLeft + el.offsetWidth / 2);
+      cardBounds = cards.map((el) => ({
+        left: el.offsetLeft,
+        right: el.offsetLeft + el.offsetWidth,
+      }));
+      cardVideos = cards.map((el) => el.querySelector('video'));
       loopSpan =
         cards.length > baseCount
           ? cards[baseCount].offsetLeft - cards[0].offsetLeft
@@ -192,11 +196,33 @@ export default function ReelStrip({ onSelectHighlight, onOpenGuide }) {
     let isVisible = true;
     let rafId = 0;
     let prevTime = performance.now();
+    let lastVideoSync = 0;
 
     function wrapOffset() {
       if (loopSpan <= 0) return;
       while (offset <= -loopSpan) offset += loopSpan;
       while (offset > 0) offset -= loopSpan;
+    }
+
+    function syncVisibleVideos(forcePauseAll = false) {
+      const margin = 180;
+      for (let i = 0; i < cardVideos.length; i += 1) {
+        const vid = cardVideos[i];
+        if (!vid) continue;
+        const bounds = cardBounds[i];
+        const inView =
+          !forcePauseAll &&
+          isVisible &&
+          bounds &&
+          offset + bounds.right >= -margin &&
+          offset + bounds.left <= stageWidth + margin;
+
+        if (inView) {
+          if (vid.paused) vid.play().catch(() => {});
+        } else if (!vid.paused) {
+          vid.pause();
+        }
+      }
     }
 
     function tick(now) {
@@ -223,32 +249,12 @@ export default function ReelStrip({ onSelectHighlight, onOpenGuide }) {
       wrapOffset();
       track.style.transform = `translate3d(${offset.toFixed(1)}px, 0, 0)`;
 
-      if (!reducedMotion && stageWidth > 0) {
-        const centerX = stageWidth / 2;
-        const spread = Math.max(240, stageWidth * 0.55);
-        const cards = cardRefs.current;
-        for (let i = 0; i < cards.length; i++) {
-          const card = cards[i];
-          if (!card) continue;
-          const cardScreenCenter = offset + (cardCenters[i] || 0);
-          const norm = Math.max(-1.25, Math.min(1.25, (cardScreenCenter - centerX) / spread));
-          const rotY = (-norm * 12).toFixed(2);
-          card.style.transform = `perspective(1100px) rotateY(${rotY}deg)`;
-        }
+      if (now - lastVideoSync >= 220) {
+        lastVideoSync = now;
+        syncVisibleVideos();
       }
 
       rafId = requestAnimationFrame(tick);
-    }
-
-    function ensureVideosPlaying() {
-      const videos = track.querySelectorAll('video');
-      videos.forEach((vid) => {
-        if (isVisible) {
-          vid.play().catch(() => { });
-        } else {
-          vid.pause();
-        }
-      });
     }
 
     function onPointerDown(e) {
@@ -312,7 +318,7 @@ export default function ReelStrip({ onSelectHighlight, onOpenGuide }) {
         (entries) => {
           const entry = entries[0];
           isVisible = Boolean(entry?.isIntersecting);
-          ensureVideosPlaying();
+          syncVisibleVideos(!isVisible);
           if (isVisible && !rafId) {
             prevTime = performance.now();
             rafId = requestAnimationFrame(tick);
@@ -324,8 +330,8 @@ export default function ReelStrip({ onSelectHighlight, onOpenGuide }) {
     }
 
     prevTime = performance.now();
+    syncVisibleVideos();
     rafId = requestAnimationFrame(tick);
-    ensureVideosPlaying();
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);

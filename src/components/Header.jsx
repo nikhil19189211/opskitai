@@ -40,7 +40,7 @@ export default function Header({
     <header className="sticky top-0 z-40 pt-[max(0.6rem,env(safe-area-inset-top))] sm:pt-3.5 px-3.5 sm:px-6 lg:px-8 pointer-events-none">
       <div className="site-header max-w-[1260px] mx-auto h-10 sm:h-12 px-2.5 sm:px-4 rounded-full flex items-center justify-between gap-2 pointer-events-auto">
         <a
-          href="#/"
+          href="/"
           onClick={(e) => {
             e.preventDefault();
             onResetFilters();
@@ -49,8 +49,11 @@ export default function Header({
           className="group inline-flex items-center gap-1.5 sm:gap-2 min-h-8 shrink-0 rounded-full pr-1"
         >
           <img
-            src="/opskitai-avatar.jpg"
+            src="/opskitai-avatar.webp"
             alt="OpsKitAI logo"
+            width="28"
+            height="28"
+            decoding="async"
             className="w-6 h-6 sm:w-7 sm:h-7 rounded-full object-cover border border-[var(--border-strong)] shadow-xs group-hover:scale-105 transition-transform duration-200 shrink-0"
           />
           <span className="font-display font-bold text-sm sm:text-[18px] tracking-[-0.02em] leading-none text-primary">

@@ -13,7 +13,7 @@ export default function Hero({ stats, onExploreClick }) {
   const sectionRef = useRef(null);
   const canvasRef = useRef(null);
   const badgeRef = useRef(null);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0, bounce: false });
+  const [bounce, setBounce] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -31,6 +31,7 @@ export default function Hero({ stats, onExploreClick }) {
     let mouseX = -9999;
     let mouseY = -9999;
     let rafId = 0;
+    let cachedRect = null;
 
     const spacing = 28;
     const radiusInfluence = 120;
@@ -39,63 +40,79 @@ export default function Hero({ stats, onExploreClick }) {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = section.clientWidth;
       height = section.clientHeight;
+      cachedRect = section.getBoundingClientRect();
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      scheduleDraw();
     }
 
     function draw() {
+      rafId = 0;
       ctx.clearRect(0, 0, width, height);
       const cols = Math.ceil(width / spacing);
       const rows = Math.ceil(height / spacing);
+      const interactive = !reducedMotion && !coarsePointer && mouseX > -999;
 
       for (let r = 0; r <= rows; r++) {
         for (let c = 0; c <= cols; c++) {
           const x = c * spacing + 10;
           const y = r * spacing + 10;
-          const dx = x - mouseX;
-          const dy = y - mouseY;
-          const dist = Math.hypot(dx, dy);
 
-          if (!reducedMotion && !coarsePointer && dist < radiusInfluence) {
-            const factor = 1 - dist / radiusInfluence;
-            const dotRadius = 1.2 + factor * 1.9;
-            ctx.fillStyle = `rgba(194, 65, 12, ${0.15 + factor * 0.48})`;
-            ctx.beginPath();
-            ctx.arc(x, y, dotRadius, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            ctx.fillStyle = 'rgba(110, 101, 94, 0.18)';
-            ctx.beginPath();
-            ctx.arc(x, y, 1.15, 0, Math.PI * 2);
-            ctx.fill();
+          if (interactive) {
+            const dx = x - mouseX;
+            const dy = y - mouseY;
+            const dist = Math.hypot(dx, dy);
+            if (dist < radiusInfluence) {
+              const factor = 1 - dist / radiusInfluence;
+              const dotRadius = 1.2 + factor * 1.9;
+              ctx.fillStyle = `rgba(194, 65, 12, ${0.15 + factor * 0.48})`;
+              ctx.beginPath();
+              ctx.arc(x, y, dotRadius, 0, Math.PI * 2);
+              ctx.fill();
+              continue;
+            }
           }
+
+          ctx.fillStyle = 'rgba(110, 101, 94, 0.18)';
+          ctx.beginPath();
+          ctx.arc(x, y, 1.15, 0, Math.PI * 2);
+          ctx.fill();
         }
-      }
-      if (!reducedMotion && !coarsePointer) {
-        rafId = requestAnimationFrame(draw);
       }
     }
 
+    function scheduleDraw() {
+      if (rafId) return;
+      rafId = requestAnimationFrame(draw);
+    }
+
     resize();
-    draw();
 
     function handleMove(e) {
-      if (e.pointerType !== 'mouse' || reducedMotion) return;
-      const rect = section.getBoundingClientRect();
+      if (e.pointerType !== 'mouse' || reducedMotion || coarsePointer) return;
+      const rect = cachedRect || section.getBoundingClientRect();
+      cachedRect = rect;
       mouseX = e.clientX - rect.left;
       mouseY = e.clientY - rect.top;
-      const nx = (e.clientX - rect.left) / rect.width - 0.5;
-      const ny = (e.clientY - rect.top) / rect.height - 0.5;
-      setTilt((prev) => ({ ...prev, rx: -ny * 14, ry: nx * 18 }));
+      const nx = mouseX / rect.width - 0.5;
+      const ny = mouseY / rect.height - 0.5;
+      if (badgeRef.current) {
+        badgeRef.current.style.transform = `perspective(600px) rotateX(${(-ny * 14).toFixed(2)}deg) rotateY(${(nx * 18).toFixed(2)}deg)`;
+      }
+      scheduleDraw();
     }
 
     function handleLeave() {
       mouseX = -9999;
       mouseY = -9999;
-      setTilt((prev) => ({ ...prev, rx: 0, ry: 0 }));
+      cachedRect = null;
+      if (badgeRef.current) {
+        badgeRef.current.style.transform = '';
+      }
+      scheduleDraw();
     }
 
     window.addEventListener('resize', resize);
@@ -103,7 +120,7 @@ export default function Hero({ stats, onExploreClick }) {
     section.addEventListener('pointerleave', handleLeave);
 
     return () => {
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
       section.removeEventListener('pointermove', handleMove);
       section.removeEventListener('pointerleave', handleLeave);
@@ -134,20 +151,20 @@ export default function Hero({ stats, onExploreClick }) {
           ref={badgeRef}
           type="button"
           onClick={() => {
-            setTilt((prev) => ({ ...prev, bounce: true }));
-            setTimeout(() => setTilt((prev) => ({ ...prev, bounce: false })), 300);
+            setBounce(true);
+            setTimeout(() => setBounce(false), 300);
           }}
           aria-label="OpsKitAI creator profile"
-          style={{
-            transform: `perspective(600px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(${
-              tilt.bounce ? 0.93 : 1
-            })`,
-          }}
+          style={bounce ? { transform: 'scale(0.93)' } : undefined}
           className="mb-3 sm:mb-5 w-14 h-14 sm:w-24 sm:h-24 rounded-full overflow-hidden bg-[var(--bg-elevated)] border-2 border-[var(--bg-elevated)] ring-1 ring-[var(--border-strong)] shadow-[0_14px_30px_-14px_rgba(194,65,12,0.32)] inline-flex items-center justify-center transition-transform duration-200 cursor-pointer select-none"
         >
           <img
-            src="/opskitai-avatar.jpg"
+            src="/opskitai-avatar.webp"
             alt="OpsKitAI creator character"
+            width="96"
+            height="96"
+            fetchPriority="high"
+            decoding="async"
             className="w-full h-full object-cover pointer-events-none"
           />
         </button>

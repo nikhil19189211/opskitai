@@ -103,9 +103,9 @@
 
 /* Studio Glass & Tactile Sand Surfaces */
 .site-header {
-  background: rgba(255, 253, 249, 0.88);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(255, 253, 249, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-pill);
 }
@@ -203,11 +203,6 @@
 
 .reel-strip-track {
   will-change: transform;
-}
-
-.reel-strip-card {
-  will-change: transform;
-  transform-style: preserve-3d;
 }
 
 @keyframes reelProgress {

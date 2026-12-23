@@ -1,0 +1,20 @@
+# OpsKitAI (@opskitai)
+
+> Inspect complete project folder trees upfront, follow copy-paste setup playbooks, explore free projects & resources, and grab ready-to-submit college projects with instant access.
+
+- Website: https://opskitai.pages.dev/
+- Instagram: https://instagram.com/opskitai
+- Contact: hello@opskitai.dev
+
+## Setup Guides & Catalog
+- [Birth Year Life Analysis: Past 5 Years + Next 5 Years Prompt](https://opskitai.pages.dev/item/birth-year-life-analysis-prompt): Copy the exact Birth Year Life Analysis prompt, replace [ENTER YOUR BIRTH YEAR] with your birth year, and follow the 4-step ChatGPT/Claude/Gemini workflow to map 2021–2026 lessons, 2027–2031 milestones, and a 90-day sprint.
+- [n8n Clinic & Hospital Appointment Automation: 12-Chapter Guide](https://opskitai.pages.dev/item/n8n-clinic-appointment-guide): Complete 6-feature clinic & hospital appointment system in n8n + WhatsApp + Google Sheets: QR/WhatsApp booking, live OPD slots & token (A-17), 24h & 2h no-show reminders, PIN-locked Reception Dashboard, Day-7 follow-ups, multi-doctor schedules, Looker Studio report & Rs 15K–30K client playbook.
+- [n8n Gym Manager Automation: Complete 9-Chapter Guide](https://opskitai.pages.dev/item/n8n-gym-manager-guide): Google Sheet, WhatsApp reminders, Razorpay payment tracking, aur daily owner report: ek gym ke liye poora n8n workflow system step by step, plus 9 chapters, copy-paste JS code & client proposal playbook.
+- [Open Ultron: Free Local PC Voice AI Guide](https://opskitai.pages.dev/item/open-ultron-guide): Say 'Ultron' and it answers out loud: controls desktop apps, checks Google Calendar, drafts Gmail, and sees your screen locally—built on Stanford OpenJarvis with free API tier + offline Ollama fallback.
+- [AI Web Game to CrazyGames Ad Revenue Guide](https://opskitai.pages.dev/item/crazygames-ai-game-guide): Generate a playable HTML5 Canvas arcade game with free Claude or OpenCode, upload your ZIP cleanly to developer.crazygames.com, pass Basic Launch QA, and enable CrazyGames SDK v3 ad revenue share.
+- [Animated Christmas & New Year Cards: Rs 15,000 Playbook](https://opskitai.pages.dev/item/holiday-web-cards-guide): Build a custom animated Holiday Web Card (live Canvas snowfall, glowing lights, tap-to-open reveal, Web Audio chime & custom URL params) in Free Claude, host free forever, and list on Fiverr & Upwork.
+- [Skydive for Windows (Opensky): 100% Free Setup](https://opskitai.pages.dev/item/opensky-windows-guide): Open-source Hindi + English voice & screen agent for Windows 10/11 (Opensky). Control Chrome, YouTube & desktop apps via Gemini Live, OpenAI, DeepSeek, or offline Ollama—API keys stay encrypted locally.
+- [Meta Muse AI: 1B Lifetime Tokens + 4 Invite Codes](https://opskitai.pages.dev/item/meta-muse-1b-tokens-guide): Step-by-step official activation guide to claim 1,000,000,000 lifetime Muse AI tokens for free—plus 4 ready-to-try invite codes inside your strict 48-hour signup window.
+- [Freefall: Open-Source macOS Voice & Screen Agent](https://opskitai.pages.dev/item/freefall-macos-guide): Open-source macOS alternative to ₹9,000/mo OpenAI Skydive: talk or type commands so AI sees your live screen and acts—using local Ollama or Claude/Gemini/OpenAI with dry-run safety defaults.
+- [Claude Day-Trader Skill + 10,000x Time Machine](https://opskitai.pages.dev/item/claude-day-trader-guide): Install the open-source 11-skill AI trading desk into Claude Code with zero paid API keys and zero signups. Scan charts & news via free public feeds, then replay any setup 10,000 times before risking capital.
+- [ChatGPT × Metricool: Proved Connector + Mega Prompt](https://opskitai.pages.dev/item/chatgpt-metricool-guide): Link your Instagram Business/Creator profile via Metricool's official MCP connector (https://ai.metricool.com/mcp) so ChatGPT scans real 30-day analytics, finds winning hooks, and builds a 7-day Reels schedule.

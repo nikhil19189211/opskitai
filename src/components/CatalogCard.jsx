@@ -13,16 +13,23 @@ export default function CatalogCard({
   onBuyOrDownload,
 }) {
   const cardRef = useRef(null);
+  const rectRef = useRef(null);
 
   const price = resolveItemPrice(item, currencyCode);
   const isPaid = item.pricingType === 'paid';
-  const detailHref = `#/item/${item.id}`;
+  const detailHref = `/item/${encodeURIComponent(item.id)}`;
+
+  function handlePointerEnter(e) {
+    if (e.pointerType !== 'mouse' || !cardRef.current) return;
+    rectRef.current = cardRef.current.getBoundingClientRect();
+  }
 
   function handlePointerMove(e) {
     if (e.pointerType !== 'mouse' || !cardRef.current) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const rect = cardRef.current.getBoundingClientRect();
+    const rect = rectRef.current || cardRef.current.getBoundingClientRect();
+    rectRef.current = rect;
     const x = (e.clientX - rect.left) / rect.width;
     const y = (e.clientY - rect.top) / rect.height;
 
@@ -35,6 +42,7 @@ export default function CatalogCard({
   }
 
   function handlePointerLeave() {
+    rectRef.current = null;
     if (!cardRef.current) return;
     cardRef.current.style.transform = '';
     cardRef.current.style.setProperty('--glare-opacity', '0');
@@ -44,6 +52,7 @@ export default function CatalogCard({
     <article
       id={`item-${item.id}`}
       ref={cardRef}
+      onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       className="catalog-card rounded-[15px] sm:rounded-[18px] p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3 min-w-0"
