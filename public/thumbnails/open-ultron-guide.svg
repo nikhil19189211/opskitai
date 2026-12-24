@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18181B"/>
+      <stop offset="100%" stop-color="#09090B"/>
+    </linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#FFFDF9" fill-opacity="0.06"/>
+    </pattern>
+    <radialGradient id="glow" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#C2410C" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#C2410C" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg)"/>
+  <rect width="800" height="450" fill="url(#dots)"/>
+  <ellipse cx="430" cy="225" rx="340" ry="200" fill="url(#glow)"/>
+  
+      <circle cx="400" cy="198" r="96" stroke="#C2410C" stroke-opacity="0.28" stroke-width="2"/>
+      <circle cx="400" cy="198" r="70" stroke="#FB923C" stroke-opacity="0.55" stroke-width="2.5" stroke-dasharray="10 6"/>
+      <circle cx="400" cy="198" r="44" fill="#C2410C"/>
+      <path d="M378 198 H386 L393 178 L402 218 L410 186 L416 198 H424" stroke="#FFFDF9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="190" y="314" width="420" height="44" rx="12" fill="#27272A" stroke="#3F3F46" stroke-width="1.5"/>
+      <circle cx="216" cy="336" r="5" fill="#4ADE80"/>
+      <text x="234" y="341" font-family="monospace" font-size="13" fill="#E4E4E7">$ uv run ultron --offline ollama</text>
+    
+</svg>

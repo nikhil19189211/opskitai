@@ -113,20 +113,19 @@ function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef
       {/* Bottom Gradient + Setup Guide Pill Button & Instagram Reel Button */}
       <div className="absolute inset-x-0 bottom-0 p-2 sm:p-2.5 flex items-center justify-between gap-1.5 bg-gradient-to-t from-black/65 via-black/20 to-transparent pointer-events-none">
         {item.guideId ? (
-          <a
-            href={`/item/${encodeURIComponent(item.guideId)}`}
+          <button
+            type="button"
             onClick={(e) => {
-              e.preventDefault();
               e.stopPropagation();
               onSelectGuide(item);
             }}
-            title={`Open Setup Guide for ${item.title}`}
-            aria-label={`Open Setup Guide for ${item.title}`}
+            title={`Open PDF Guide for ${item.title}`}
+            aria-label={`Open PDF Guide for ${item.title}`}
             className="pointer-events-auto inline-flex items-center gap-1 h-5 sm:h-6 px-1.5 sm:px-2 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[#FFFDF9] text-[9px] sm:text-[10px] font-semibold shadow-md border border-white/35 transition-colors cursor-pointer shrink-0"
           >
             <BookOpenText className="w-2.5 h-2.5 sm:w-[11px] sm:h-[11px]" weight="bold" aria-hidden="true" />
             <span>Guide</span>
-          </a>
+          </button>
         ) : (
           <span />
         )}

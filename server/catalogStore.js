@@ -44,7 +44,9 @@ export function rowToProduct(row, { includePrivate = false } = {}) {
     faqs: safeJsonParse(row.faqs_json, null),
     demoUrl: row.demo_url || '',
     downloadUrl: row.download_url || '',
-    isLatest: Boolean(row.is_latest),
+    thumbnailUrl: row.thumbnail_url || '',
+    statusBadge: row.status_badge || '',
+    isLatest: Boolean(row.is_latest || row.status_badge === 'Latest'),
     published: row.published !== 0,
     sortOrder: Number(row.sort_order || 0),
   };
@@ -205,19 +207,22 @@ export async function upsertProductInDb(env, data) {
     }
   }
 
+  const statusBadge = String(data.statusBadge || '').trim();
+  const isLatestFlag = Boolean(data.isLatest || statusBadge === 'Latest');
+
   await env.DB.prepare(
     `INSERT INTO products (
       id, title, category, pricing_type, price_inr, price_usd, version, updated_at,
       license, archive_name, file_size, summary, stack_json, highlights_json, overview_json,
       deliverables_json, tables_json, prompts_json, checklists_json, links_json, file_tree_json,
       guide_json, faqs_json, demo_url, download_url, r2_key, razorpay_url, dodo_product_id,
-      is_latest, published, sort_order, created_at, modified_at
+      is_latest, published, sort_order, created_at, modified_at, thumbnail_url, status_badge
     ) VALUES (
       ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
       ?9, ?10, ?11, ?12, ?13, ?14, ?15,
       ?16, ?17, ?18, ?19, ?20, ?21,
       ?22, ?23, ?24, ?25, ?26, ?27, ?28,
-      ?29, ?30, ?31, ?32, ?32
+      ?29, ?30, ?31, ?32, ?32, ?33, ?34
     )
     ON CONFLICT(id) DO UPDATE SET
       title=?2, category=?3, pricing_type=?4, price_inr=?5, price_usd=?6, version=?7, updated_at=?8,
@@ -225,7 +230,7 @@ export async function upsertProductInDb(env, data) {
       overview_json=?15, deliverables_json=?16, tables_json=?17, prompts_json=?18, checklists_json=?19,
       links_json=?20, file_tree_json=?21, guide_json=?22, faqs_json=?23, demo_url=?24, download_url=?25,
       r2_key=?26, razorpay_url=?27, dodo_product_id=?28, is_latest=?29, published=?30,
-      sort_order=?31, modified_at=?32`
+      sort_order=?31, modified_at=?32, thumbnail_url=?33, status_badge=?34`
   )
     .bind(
       cleanId,
@@ -256,10 +261,12 @@ export async function upsertProductInDb(env, data) {
       r2Key,
       String(data.razorpayUrl || ''),
       String(data.dodoProductId || ''),
-      data.isLatest ? 1 : 0,
+      isLatestFlag ? 1 : 0,
       data.published === false ? 0 : 1,
       Number(data.sortOrder || 0),
-      nowIso
+      nowIso,
+      String(data.thumbnailUrl || '').trim(),
+      statusBadge
     )
     .run();
 
@@ -321,6 +328,7 @@ async function ensureD1Schema(db) {
       checklists_json TEXT NOT NULL DEFAULT '[]', links_json TEXT NOT NULL DEFAULT '[]',
       file_tree_json TEXT NOT NULL DEFAULT '[]', guide_json TEXT DEFAULT NULL,
       faqs_json TEXT DEFAULT NULL, demo_url TEXT DEFAULT '', download_url TEXT DEFAULT '',
+      thumbnail_url TEXT DEFAULT '', status_badge TEXT DEFAULT '',
       r2_key TEXT DEFAULT '', razorpay_url TEXT DEFAULT '', dodo_product_id TEXT DEFAULT '',
       is_latest INTEGER NOT NULL DEFAULT 0, published INTEGER NOT NULL DEFAULT 1,
       sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, modified_at TEXT NOT NULL
@@ -343,6 +351,17 @@ async function ensureD1Schema(db) {
       last_sent_at TEXT DEFAULT NULL, created_at TEXT NOT NULL
     )`),
   ]);
+
+  for (const colDef of [
+    "ALTER TABLE products ADD COLUMN thumbnail_url TEXT DEFAULT ''",
+    "ALTER TABLE products ADD COLUMN status_badge TEXT DEFAULT ''",
+  ]) {
+    try {
+      await db.prepare(colDef).run();
+    } catch {
+      // Column already exists
+    }
+  }
 }
 
 export async function seedDefaultsIntoDb(env) {

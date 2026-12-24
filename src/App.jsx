@@ -23,7 +23,6 @@ import Header from './components/Header';
 import Hero from './components/Hero';
 import ReelStrip from './components/ReelStrip';
 import CatalogCard from './components/CatalogCard';
-import ItemDetailPage from './components/ItemDetailPage';
 import Footer from './components/Footer';
 
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
@@ -59,30 +58,19 @@ function isAdminLocation() {
   return cleanPath === '/admin' || window.location.hash === '#/admin';
 }
 
-function getItemIdFromLocation() {
-  if (typeof window === 'undefined') return null;
-  const hashMatch = window.location.hash.match(/^#\/item\/([^/?#]+)/);
-  if (hashMatch) return decodeURIComponent(hashMatch[1]);
-  const pathMatch = window.location.pathname.match(/^\/item\/([^/?#]+)/);
-  return pathMatch ? decodeURIComponent(pathMatch[1]) : null;
-}
-
 export default function App() {
   const [currencyState, setCurrencyState] = useState(getInitialCurrencyState);
   const [isAdminRoute, setIsAdminRoute] = useState(isAdminLocation);
-  const [activeItemId, setActiveItemId] = useState(getItemIdFromLocation);
   const [catalogItems, setCatalogItems] = useState(CATALOG_ITEMS);
   const [reelHighlights, setReelHighlights] = useState(REEL_HIGHLIGHTS);
   const [activeCategory, setActiveCategory] = useState(CATEGORIES[0]);
   const [priceFilter, setPriceFilter] = useState('all');
   const [onlyLatest, setOnlyLatest] = useState(false);
-  const [activeTag, setActiveTag] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const deferredSearch = useDeferredValue(searchQuery);
 
   const handleSelectCategory = (category) => {
     setActiveCategory(category);
-    setActiveTag('All');
   };
 
   const [checkoutModalItem, setCheckoutModalItem] = useState(null);
@@ -140,21 +128,10 @@ export default function App() {
     return () => controller.abort();
   }, [loadLiveCatalog]);
 
-  // Normalize legacy `#/item/<id>` hash URLs cleanly and sync Back/Forward navigation
+  // Sync route state & meta tags on Back/Forward navigation
   useEffect(() => {
-    const legacyMatch = window.location.hash.match(/^#\/item\/([^/?#]+)/);
-    if (legacyMatch) {
-      window.history.replaceState({}, '', `/item/${encodeURIComponent(decodeURIComponent(legacyMatch[1]))}`);
-    }
-
     function handleRouteChange() {
-      const adminActive = isAdminLocation();
-      const nextId = adminActive ? null : getItemIdFromLocation();
-      setIsAdminRoute(adminActive);
-      setActiveItemId(nextId);
-      if (nextId) {
-        window.scrollTo({ top: 0, behavior: 'auto' });
-      }
+      setIsAdminRoute(isAdminLocation());
     }
     window.addEventListener('hashchange', handleRouteChange);
     window.addEventListener('popstate', handleRouteChange);
@@ -164,12 +141,6 @@ export default function App() {
     };
   }, []);
 
-  const activeDetailItem = useMemo(
-    () => (activeItemId ? catalogItems.find((i) => i.id === activeItemId) || null : null),
-    [activeItemId, catalogItems]
-  );
-
-  // Sync title, description, canonical URL, and noindex state on client route changes
   useEffect(() => {
     const setMetaContent = (selector, value) => {
       const el = document.querySelector(selector);
@@ -181,40 +152,19 @@ export default function App() {
       document.title = 'Admin — OpsKitAI';
       setMetaContent('meta[name="robots"]', 'noindex, nofollow');
       if (canonicalEl) canonicalEl.setAttribute('href', `${SITE_ORIGIN}/admin`);
-    } else if (activeItemId && activeDetailItem) {
-      const pageUrl = `${SITE_ORIGIN}/item/${encodeURIComponent(activeDetailItem.id)}`;
-      document.title = `${activeDetailItem.title} — OpsKitAI`;
-      setMetaContent('meta[name="description"]', activeDetailItem.summary || DEFAULT_DESCRIPTION);
-      setMetaContent('meta[name="robots"]', DEFAULT_ROBOTS);
-      if (canonicalEl) canonicalEl.setAttribute('href', pageUrl);
-    } else if (activeItemId) {
-      document.title = 'Item Not Found — OpsKitAI';
-      setMetaContent('meta[name="robots"]', 'noindex, nofollow');
-      if (canonicalEl) canonicalEl.setAttribute('href', `${SITE_ORIGIN}/`);
     } else {
       document.title = DEFAULT_TITLE;
       setMetaContent('meta[name="description"]', DEFAULT_DESCRIPTION);
       setMetaContent('meta[name="robots"]', DEFAULT_ROBOTS);
       if (canonicalEl) canonicalEl.setAttribute('href', `${SITE_ORIGIN}/`);
     }
-  }, [isAdminRoute, activeItemId, activeDetailItem]);
-
-  const navigateToItem = useCallback((itemId) => {
-    const targetPath = `/item/${encodeURIComponent(itemId)}`;
-    if (window.location.pathname !== targetPath || window.location.hash) {
-      window.history.pushState({ itemId }, '', targetPath);
-    }
-    setIsAdminRoute(false);
-    setActiveItemId(itemId);
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [isAdminRoute]);
 
   const navigateHome = useCallback(() => {
     if (window.location.pathname !== '/' || window.location.hash) {
       window.history.pushState({}, '', '/');
     }
     setIsAdminRoute(false);
-    setActiveItemId(null);
   }, []);
 
   const updatePill = useCallback(() => {
@@ -231,12 +181,12 @@ export default function App() {
   }, [activeCategory]);
 
   useLayoutEffect(() => {
-    if (activeItemId) return;
+    if (isAdminRoute) return;
     updatePill();
-  }, [activeCategory, activeItemId, updatePill]);
+  }, [activeCategory, isAdminRoute, updatePill]);
 
   useEffect(() => {
-    if (activeItemId) return;
+    if (isAdminRoute) return;
     const bar = filterBarRef.current;
     if (!bar) return;
     const ro = new ResizeObserver(updatePill);
@@ -247,7 +197,7 @@ export default function App() {
       ro.disconnect();
       window.removeEventListener('resize', updatePill);
     };
-  }, [activeItemId, updatePill]);
+  }, [isAdminRoute, updatePill]);
 
   const stats = useMemo(() => {
     return {
@@ -265,25 +215,11 @@ export default function App() {
     return catalogItems.filter((item) => item.category === activeCategory);
   }, [catalogItems, activeCategory]);
 
-  const availableTags = useMemo(() => {
-    const counts = new Map();
-    for (const item of categoryItems) {
-      for (const tag of item.stack || []) {
-        counts.set(tag, (counts.get(tag) || 0) + 1);
-      }
-    }
-    return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, 7)
-      .map(([tag]) => tag);
-  }, [categoryItems]);
-
   const filteredItems = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
     return categoryItems.filter((item) => {
       if (priceFilter !== 'all' && item.pricingType !== priceFilter) return false;
-      if (onlyLatest && !item.isLatest) return false;
-      if (activeTag !== 'All' && !(item.stack || []).includes(activeTag)) return false;
+      if (onlyLatest && !item.isLatest && item.statusBadge !== 'Latest') return false;
       if (!q) return true;
 
       const haystack = [item.title, item.summary, item.category, ...(item.stack || [])]
@@ -291,15 +227,14 @@ export default function App() {
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [categoryItems, priceFilter, onlyLatest, activeTag, deferredSearch]);
+  }, [categoryItems, priceFilter, onlyLatest, deferredSearch]);
 
   const hasActiveFilters =
-    priceFilter !== 'all' || onlyLatest || activeTag !== 'All' || searchQuery.trim() !== '';
+    priceFilter !== 'all' || onlyLatest || searchQuery.trim() !== '';
 
   const resetFilters = () => {
     setPriceFilter('all');
     setOnlyLatest(false);
-    setActiveTag('All');
     setSearchQuery('');
   };
 
@@ -417,15 +352,33 @@ export default function App() {
     setCheckoutModalItem(item);
   }
 
+  function handleOpenGuideFromReel(guideId) {
+    const target = catalogItems.find((i) => i.id === guideId);
+    if (!target) {
+      showToast('Guide PDF not found');
+      return;
+    }
+    const safePdfUrl = target.pricingType === 'free' ? getSafeExternalUrl(target.downloadUrl) : null;
+    if (safePdfUrl) {
+      window.open(safePdfUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    setActiveCategory(target.category);
+    setPriceFilter('all');
+    setOnlyLatest(false);
+    setTimeout(() => {
+      document.getElementById(`item-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+  }
+
   function handleSelectHighlight(highlight) {
-    const targetItem = catalogItems.find((i) => i.id === highlight.catalogId);
-    if (targetItem) {
-      navigateToItem(targetItem.id);
-    } else {
-      const safeHref = getSafeExternalUrl(highlight.href);
-      if (safeHref) {
-        window.open(safeHref, '_blank', 'noopener,noreferrer');
-      }
+    if (highlight.guideId && !highlight.href) {
+      handleOpenGuideFromReel(highlight.guideId);
+      return;
+    }
+    const safeHref = getSafeExternalUrl(highlight.href);
+    if (safeHref) {
+      window.open(safeHref, '_blank', 'noopener,noreferrer');
     }
   }
 
@@ -484,16 +437,6 @@ export default function App() {
               onNotify={showToast}
             />
           </Suspense>
-        ) : activeItemId ? (
-          <ItemDetailPage
-            item={activeDetailItem}
-            allItems={catalogItems}
-            currencyCode={currencyState.code}
-            onBack={navigateHome}
-            onSelectItem={navigateToItem}
-            onBuyOrDownload={handleBuyOrDownload}
-            onNotify={showToast}
-          />
         ) : (
           <>
             <Hero
@@ -506,7 +449,7 @@ export default function App() {
             <ReelStrip
               reels={reelHighlights}
               onSelectHighlight={handleSelectHighlight}
-              onOpenGuide={navigateToItem}
+              onOpenGuide={handleOpenGuideFromReel}
             />
 
             {/* Main Catalog Section */}
@@ -591,11 +534,11 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Per-Section Sub-Filters (Pricing Track, Latest, Section Stack Tags) */}
+                  {/* Per-Section Sub-Filters (All, Free, Paid, Latest) */}
                   <div
                     role="group"
                     aria-label={`Filters for ${activeCategory}`}
-                    className="pt-2 flex flex-col sm:flex-row sm:items-center gap-2"
+                    className="pt-2 flex flex-wrap items-center justify-between gap-2"
                   >
                     <div className="flex items-center gap-2 shrink-0">
                       <div className="surface-inset inline-flex items-center p-0.5 rounded-full gap-0.5">
@@ -641,56 +584,13 @@ export default function App() {
                         />
                         Latest
                       </button>
-
-                      {hasActiveFilters && (
-                        <button
-                          type="button"
-                          onClick={resetFilters}
-                          className="sm:hidden ml-auto h-7 px-2.5 rounded-full text-[11px] font-semibold text-accent hover:bg-[var(--accent-soft)] whitespace-nowrap transition-colors cursor-pointer"
-                        >
-                          Reset
-                        </button>
-                      )}
                     </div>
-
-                    {availableTags.length > 0 && (
-                      <>
-                        <span
-                          aria-hidden="true"
-                          className="hidden sm:inline-block h-4 w-px bg-[var(--border)] shrink-0"
-                        />
-
-                        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap min-w-0 flex-1 py-0.5">
-                          <span className="hidden md:inline font-mono-code text-[10px] uppercase tracking-wider text-muted mr-0.5 shrink-0">
-                            Stack:
-                          </span>
-                          {availableTags.map((tag) => {
-                            const active = activeTag === tag;
-                            return (
-                              <button
-                                key={tag}
-                                type="button"
-                                onClick={() => setActiveTag(active ? 'All' : tag)}
-                                aria-pressed={active}
-                                className={`h-7 px-2.5 rounded-full font-mono-code text-[10px] sm:text-[11px] whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
-                                  active
-                                    ? 'bg-[var(--accent-soft)] text-accent border-[var(--accent)]/40 font-semibold'
-                                    : 'bg-[var(--bg)] text-secondary border-hairline hover:border-[var(--border-strong)] hover:text-primary'
-                                }`}
-                              >
-                                {tag}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </>
-                    )}
 
                     {hasActiveFilters && (
                       <button
                         type="button"
                         onClick={resetFilters}
-                        className="hidden sm:inline-flex items-center h-7 px-2.5 rounded-full text-[11px] font-semibold text-accent hover:bg-[var(--accent-soft)] whitespace-nowrap shrink-0 transition-colors cursor-pointer ml-auto"
+                        className="h-7 px-2.5 rounded-full text-[11px] font-semibold text-accent hover:bg-[var(--accent-soft)] whitespace-nowrap transition-colors cursor-pointer"
                       >
                         Reset
                       </button>
@@ -706,7 +606,6 @@ export default function App() {
                         key={item.id}
                         item={item}
                         currencyCode={currencyState.code}
-                        onOpenDetail={navigateToItem}
                         onBuyOrDownload={handleBuyOrDownload}
                       />
                     ))}

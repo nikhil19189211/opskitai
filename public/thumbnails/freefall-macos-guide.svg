@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F6F4EF"/>
+      <stop offset="100%" stop-color="#E7E2D8"/>
+    </linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#1C1917" fill-opacity="0.06"/>
+    </pattern>
+    <radialGradient id="glow" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#C2410C" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#C2410C" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg)"/>
+  <rect width="800" height="450" fill="url(#dots)"/>
+  <ellipse cx="430" cy="225" rx="340" ry="200" fill="url(#glow)"/>
+  
+      <rect x="148" y="88" width="504" height="274" rx="22" fill="#FFFDF9" stroke="#D4C8B6" stroke-width="2"/>
+      <circle cx="180" cy="116" r="6" fill="#EF4444"/>
+      <circle cx="200" cy="116" r="6" fill="#F59E0B"/>
+      <circle cx="220" cy="116" r="6" fill="#22C55E"/>
+      <rect x="176" y="144" width="212" height="184" rx="16" fill="#1C1917"/>
+      <rect x="198" y="168" width="168" height="92" rx="10" fill="#292524" stroke="#C2410C" stroke-dasharray="5 4" stroke-width="1.5"/>
+      <circle cx="282" cy="214" r="18" fill="#C2410C" fill-opacity="0.25" stroke="#FB923C" stroke-width="2"/>
+      <circle cx="282" cy="214" r="6" fill="#FB923C"/>
+      <text x="282" y="294" text-anchor="middle" font-family="monospace" font-size="12" fill="#FDECE3">Vision + Screen</text>
+      <rect x="408" y="144" width="216" height="84" rx="14" fill="#F8F5F0" stroke="#E5DDD0" stroke-width="1.5"/>
+      <text x="428" y="178" font-family="sans-serif" font-size="15" font-weight="700" fill="#1C1917">Freefall.app</text>
+      <text x="428" y="202" font-family="monospace" font-size="12" fill="#6E655E">SwiftUI Menu Bar</text>
+      <rect x="408" y="244" width="216" height="84" rx="14" fill="#FDECE3" stroke="#C2410C" stroke-opacity="0.35" stroke-width="1.5"/>
+      <text x="428" y="278" font-family="sans-serif" font-size="15" font-weight="700" fill="#9A3412">Dry-Run Guard</text>
+      <text x="428" y="302" font-family="monospace" font-size="12" fill="#C2410C">MIT Open Source</text>
+    
+</svg>

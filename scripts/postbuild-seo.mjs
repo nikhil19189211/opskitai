@@ -1,11 +1,9 @@
 /**
- * Post-build SEO & SSG generator for OpsKitAI (`npm run build`):
- *   1. Injects crawlable catalog links inside `dist/index.html` `<div id="root">`.
- *   2. Pre-renders individual `dist/item/<id>/index.html` pages with unique
- *      `<title>`, `<meta description>`, `<link rel="canonical">`, OpenGraph,
- *      JSON-LD (`TechArticle` / `SoftwareApplication`), and full semantic HTML.
- *   3. Writes `dist/404.html` (`noindex, nofollow`) so missing routes return 404.
- *   4. Generates `sitemap.xml` and `llms.txt` in both `public/` and `dist/`.
+ * Post-build SEO generator for OpsKitAI (`npm run build`):
+ *   1. Injects crawlable catalog links inside `dist/index.html` `<noscript>`.
+ *   2. Writes `dist/404.html` and `dist/admin/index.html` (`noindex, nofollow`).
+ *   3. Generates `sitemap.xml` and `llms.txt` in both `public/` and `dist/`
+ *      pointing directly to `/` and public PDF guides.
  */
 
 import fs from 'node:fs';
@@ -49,105 +47,20 @@ function injectNoscriptContent(templateHtml, innerHtml) {
   );
 }
 
-function renderItemPreHtml(item, canonicalUrl) {
-  const overviewHtml = (item.overview || [])
-    .map((p) => `<p>${escapeHtml(p)}</p>`)
-    .join('\n      ');
-  const highlightsHtml = (item.highlights || []).length
-    ? `<h2>Highlights</h2><ul>${item.highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>`
-    : '';
-  const stepsHtml = item.guide?.steps?.length
-    ? `<h2>Setup Steps</h2><ol>${item.guide.steps
-        .map((s) => `<li><strong>${escapeHtml(s.title)}</strong>${s.note ? ` — ${escapeHtml(s.note)}` : ''}</li>`)
-        .join('')}</ol>`
-    : '';
-
-  return `
-    <main style="max-width:780px;margin:0 auto;padding:2rem 1rem;font-family:system-ui,sans-serif;color:#1C1917;">
-      <p><a href="/">Back to OpsKitAI Catalog</a> · ${escapeHtml(item.category)}</p>
-      <h1>${escapeHtml(item.title)}</h1>
-      <p>${escapeHtml(item.summary)}</p>
-      ${overviewHtml}
-      ${highlightsHtml}
-      ${stepsHtml}
-      <p><a href="${escapeHtml(canonicalUrl)}">${escapeHtml(item.title)}</a></p>
-    </main>
-  `.trim();
-}
-
-function buildItemHtml(baseHtml, item) {
-  const canonicalUrl = `${siteOrigin}/item/${encodeURIComponent(item.id)}`;
-  const fullTitle = `${item.title} — OpsKitAI`;
-  const desc = item.summary || SITE_CONFIG.heroSubcopy;
-  const schemaType = ['Guide', 'Prompt', 'Resources', 'Setup Guides'].includes(item.category)
-    ? 'TechArticle'
-    : 'SoftwareApplication';
-
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': schemaType,
-    name: item.title,
-    ...(schemaType === 'TechArticle' ? { headline: item.title } : { applicationCategory: 'DeveloperApplication' }),
-    description: desc,
-    url: canonicalUrl,
-    author: {
-      '@type': 'Organization',
-      name: SITE_CONFIG.brandName,
-      url: `${siteOrigin}/`,
-    },
-  };
-
-  let html = baseHtml;
-  html = replaceTagAttr(html, /<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(fullTitle)}</title>`);
-  html = replaceTagAttr(
-    html,
-    /<meta\s+name="description"\s+content="[^"]*"\s*\/>/,
-    `<meta name="description" content="${escapeHtml(desc)}" />`
-  );
-  html = replaceTagAttr(
-    html,
-    /<link\s+rel="canonical"\s+href="[^"]*"\s*\/>/,
-    `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`
-  );
-  html = replaceTagAttr(
-    html,
-    /<meta\s+property="og:url"\s+content="[^"]*"\s*\/>/,
-    `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`
-  );
-  html = replaceTagAttr(
-    html,
-    /<meta\s+property="og:title"\s+content="[^"]*"\s*\/>/,
-    `<meta property="og:title" content="${escapeHtml(fullTitle)}" />`
-  );
-  html = replaceTagAttr(
-    html,
-    /<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/,
-    `<meta property="og:description" content="${escapeHtml(desc)}" />`
-  );
-  html = replaceTagAttr(
-    html,
-    /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/>/,
-    `<meta name="twitter:title" content="${escapeHtml(fullTitle)}" />`
-  );
-  html = replaceTagAttr(
-    html,
-    /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/>/,
-    `<meta name="twitter:description" content="${escapeHtml(desc)}" />`
-  );
-  html = replaceTagAttr(
-    html,
-    /<script type="application\/ld\+json">[\s\S]*?<\/script>/,
-    `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>`
-  );
-
-  return injectNoscriptContent(html, renderItemPreHtml(item, canonicalUrl));
+function getItemPublicUrl(item) {
+  if (item.downloadUrl && item.downloadUrl.startsWith('/')) {
+    return `${siteOrigin}${item.downloadUrl}`;
+  }
+  return `${siteOrigin}/#item-${encodeURIComponent(item.id)}`;
 }
 
 function buildHomeHtml(baseHtml) {
-  const listItems = CATALOG_ITEMS.map(
-    (item) =>
-      `<li><a href="/item/${escapeHtml(encodeURIComponent(item.id))}">${escapeHtml(item.title)}</a> — ${escapeHtml(item.summary)}</li>`
-  ).join('\n        ');
+  const listItems = CATALOG_ITEMS.map((item) => {
+    const href = item.downloadUrl?.startsWith('/')
+      ? escapeHtml(item.downloadUrl)
+      : `/#item-${escapeHtml(encodeURIComponent(item.id))}`;
+    return `<li><a href="${href}">${escapeHtml(item.title)}</a> — ${escapeHtml(item.summary || item.category)}</li>`;
+  }).join('\n        ');
 
   const preHtml = `
     <main style="max-width:780px;margin:0 auto;padding:2rem 1rem;font-family:system-ui,sans-serif;color:#1C1917;">
@@ -179,8 +92,8 @@ function build404Html(baseHtml) {
 function buildSitemapXml(todayIso) {
   const urls = [
     { loc: `${siteOrigin}/`, changefreq: 'weekly', priority: '1.0' },
-    ...CATALOG_ITEMS.map((item) => ({
-      loc: `${siteOrigin}/item/${encodeURIComponent(item.id)}`,
+    ...CATALOG_ITEMS.filter((item) => item.downloadUrl?.startsWith('/')).map((item) => ({
+      loc: `${siteOrigin}${item.downloadUrl}`,
       changefreq: 'monthly',
       priority: '0.8',
     })),
@@ -214,9 +127,9 @@ function buildLlmsTxt() {
     `- Instagram: ${SITE_CONFIG.instagramUrl}`,
     `- Contact: ${SITE_CONFIG.email}`,
     ``,
-    `## Setup Guides & Catalog`,
+    `## PDF Guides & Catalog`,
     ...CATALOG_ITEMS.map(
-      (item) => `- [${item.title}](${siteOrigin}/item/${encodeURIComponent(item.id)}): ${item.summary}`
+      (item) => `- [${item.title}](${getItemPublicUrl(item)}) (${item.category}): ${item.summary || ''}`
     ),
     ``,
   ];
@@ -246,10 +159,10 @@ adminHtml = replaceTagAttr(
 );
 fs.writeFileSync(path.join(adminDir, 'index.html'), adminHtml, 'utf8');
 
-for (const item of CATALOG_ITEMS) {
-  const itemDir = path.join(distDir, 'item', item.id);
-  fs.mkdirSync(itemDir, { recursive: true });
-  fs.writeFileSync(path.join(itemDir, 'index.html'), buildItemHtml(baseHtml, item), 'utf8');
+// Clean up legacy /item/ folder if present from previous builds
+const legacyItemDir = path.join(distDir, 'item');
+if (fs.existsSync(legacyItemDir)) {
+  fs.rmSync(legacyItemDir, { recursive: true, force: true });
 }
 
 const sitemapXml = buildSitemapXml(todayIso);
@@ -261,5 +174,5 @@ fs.writeFileSync(path.join(distDir, 'llms.txt'), llmsTxt, 'utf8');
 fs.writeFileSync(path.join(publicDir, 'llms.txt'), llmsTxt, 'utf8');
 
 console.log(
-  `SEO postbuild complete: pre-rendered ${CATALOG_ITEMS.length} item pages, 404.html, sitemap.xml, and llms.txt.`
+  `SEO postbuild complete: home, 404.html, admin/index.html, sitemap.xml (${CATALOG_ITEMS.length} catalog PDFs), and llms.txt.`
 );

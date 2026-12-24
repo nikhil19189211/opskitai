@@ -17,6 +17,7 @@ import {
 import { CATEGORIES } from '../data/catalog';
 
 const PRODUCT_CATEGORIES = CATEGORIES;
+const STATUS_BADGES = ['', 'Latest', 'Popular', 'Trending', 'Must Try', 'Updated'];
 const MAX_UPLOAD_BYTES = 95 * 1024 * 1024;
 
 const EMPTY_PRODUCT = {
@@ -27,12 +28,12 @@ const EMPTY_PRODUCT = {
   priceInr: 299,
   priceUsd: 9,
   version: 'v1.0',
+  statusBadge: 'Latest',
+  thumbnailUrl: '',
   archiveName: '',
   fileSize: '',
   summary: '',
   stackText: 'React, Node.js',
-  overviewText: '',
-  highlightsText: '',
   r2Key: '',
   razorpayUrl: '',
   dodoProductId: '',
@@ -276,9 +277,9 @@ export default function AdminPanel({ onBackToSite, onCatalogUpdated, onNotify })
       ...EMPTY_PRODUCT,
       ...p,
       category: hasValidCategory ? p.category : PRODUCT_CATEGORIES[0],
+      statusBadge: p.statusBadge || (p.isLatest ? 'Latest' : ''),
+      thumbnailUrl: p.thumbnailUrl || '',
       stackText: (p.stack || []).join(', '),
-      overviewText: (p.overview || []).join('\n\n'),
-      highlightsText: (p.highlights || []).join('\n'),
     });
     productFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -311,20 +312,13 @@ export default function AdminPanel({ onBackToSite, onCatalogUpdated, onNotify })
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
-      const overview = String(productForm.overviewText || '')
-        .split(/\n{2,}/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const highlights = String(productForm.highlightsText || '')
-        .split('\n')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const isLatest = productForm.statusBadge === 'Latest';
 
       const res = await fetch('/api/admin/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ ...productForm, stack, overview, highlights }),
+        body: JSON.stringify({ ...productForm, stack, isLatest }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save product');
@@ -1067,44 +1061,40 @@ export default function AdminPanel({ onBackToSite, onCatalogUpdated, onNotify })
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label htmlFor="prod-version" className="block text-[11px] font-medium text-secondary mb-1">
-                    Badge / Version
+                    Chapter / Depth Badge
                   </label>
                   <input
                     id="prod-version"
                     type="text"
                     value={productForm.version}
                     onChange={(e) => setProductForm({ ...productForm, version: e.target.value })}
-                    placeholder="v1.0 or 5 Steps"
+                    placeholder="12 Chapters or 5-Step"
                     className="field-input w-full h-10 sm:h-8 px-3 rounded-xl text-base sm:text-xs"
                   />
                 </div>
                 <div>
-                  <label htmlFor="prod-size" className="block text-[11px] font-medium text-secondary mb-1">
-                    File Size Label
+                  <label htmlFor="prod-status" className="block text-[11px] font-medium text-secondary mb-1">
+                    Status Badge
                   </label>
-                  <input
-                    id="prod-size"
-                    type="text"
-                    value={productForm.fileSize}
-                    onChange={(e) => setProductForm({ ...productForm, fileSize: e.target.value })}
-                    placeholder="4.2 MB"
-                    className="field-input w-full h-10 sm:h-8 px-3 rounded-xl text-base sm:text-xs"
-                  />
+                  <select
+                    id="prod-status"
+                    value={productForm.statusBadge}
+                    onChange={(e) =>
+                      setProductForm({
+                        ...productForm,
+                        statusBadge: e.target.value,
+                        isLatest: e.target.value === 'Latest',
+                      })
+                    }
+                    className="field-input w-full h-10 sm:h-8 px-2.5 rounded-xl text-base sm:text-xs"
+                  >
+                    {STATUS_BADGES.map((b) => (
+                      <option key={b || 'none'} value={b}>
+                        {b || 'None'}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              </div>
-
-              <div>
-                <label htmlFor="prod-summary" className="block text-[11px] font-medium text-secondary mb-1">
-                  Summary
-                </label>
-                <textarea
-                  id="prod-summary"
-                  rows={2}
-                  value={productForm.summary}
-                  onChange={(e) => setProductForm({ ...productForm, summary: e.target.value })}
-                  placeholder="1–2 sentence description for card & SEO meta..."
-                  className="field-input w-full p-2.5 rounded-xl text-base sm:text-xs"
-                />
               </div>
 
               <div>
@@ -1122,30 +1112,55 @@ export default function AdminPanel({ onBackToSite, onCatalogUpdated, onNotify })
               </div>
 
               <div>
-                <label htmlFor="prod-overview" className="block text-[11px] font-medium text-secondary mb-1">
-                  Overview Paragraphs (blank line between paragraphs)
+                <label htmlFor="prod-summary" className="block text-[11px] font-medium text-secondary mb-1">
+                  Search Keywords / Short Summary (optional)
                 </label>
-                <textarea
-                  id="prod-overview"
-                  rows={2}
-                  value={productForm.overviewText}
-                  onChange={(e) => setProductForm({ ...productForm, overviewText: e.target.value })}
-                  placeholder="Detailed overview shown on the item page..."
-                  className="field-input w-full p-2.5 rounded-xl text-base sm:text-xs"
+                <input
+                  id="prod-summary"
+                  type="text"
+                  value={productForm.summary}
+                  onChange={(e) => setProductForm({ ...productForm, summary: e.target.value })}
+                  placeholder="Used for catalog search matching..."
+                  className="field-input w-full h-10 sm:h-8 px-3 rounded-xl text-base sm:text-xs"
                 />
               </div>
 
-              <div>
-                <label htmlFor="prod-highlights" className="block text-[11px] font-medium text-secondary mb-1">
-                  Highlights (1 per line)
-                </label>
-                <textarea
-                  id="prod-highlights"
-                  rows={2}
-                  value={productForm.highlightsText}
-                  onChange={(e) => setProductForm({ ...productForm, highlightsText: e.target.value })}
-                  placeholder="Ready-to-run source code..."
-                  className="field-input w-full p-2.5 rounded-xl text-base sm:text-xs"
+              {/* Thumbnail Upload Zone */}
+              <div className="surface-inset rounded-xl p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-mono-code text-muted uppercase">
+                    Card Thumbnail Image (16:9)
+                  </span>
+                  <label className="inline-flex items-center gap-1 min-h-8 sm:min-h-7 px-2.5 rounded-full bg-[var(--bg-elevated)] border border-hairline text-[11px] font-medium text-primary hover:text-accent cursor-pointer">
+                    <CloudArrowUp size={12} weight="bold" aria-hidden="true" />
+                    <span>{busyAction === 'upload-public' ? 'Uploading...' : 'Upload Image'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        handleUploadFile(e.target, {
+                          scope: 'public',
+                          itemId: productForm.id || 'product',
+                          folder: 'thumbnails',
+                          onDone: (res) => {
+                            if (res.publicUrl) {
+                              setProductForm((prev) => ({ ...prev, thumbnailUrl: res.publicUrl }));
+                            }
+                          },
+                          onError: (msg) => setProductNotice({ ok: false, message: msg }),
+                        });
+                      }}
+                    />
+                  </label>
+                </div>
+                <input
+                  id="prod-thumb"
+                  type="text"
+                  value={productForm.thumbnailUrl}
+                  onChange={(e) => setProductForm({ ...productForm, thumbnailUrl: e.target.value })}
+                  placeholder="/api/assets?key=... or /reels/reel-1.jpg"
+                  className="field-input w-full h-10 sm:h-8 px-2.5 rounded-lg font-mono-code text-base sm:text-[11px]"
                 />
               </div>
 
@@ -1260,14 +1275,6 @@ export default function AdminPanel({ onBackToSite, onCatalogUpdated, onNotify })
               )}
 
               <div className="flex items-center gap-4 text-xs pt-0.5">
-                <label className="inline-flex items-center gap-1.5 min-h-9 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(productForm.isLatest)}
-                    onChange={(e) => setProductForm({ ...productForm, isLatest: e.target.checked })}
-                  />
-                  <span>Mark Latest</span>
-                </label>
                 <label className="inline-flex items-center gap-1.5 min-h-9 cursor-pointer">
                   <input
                     type="checkbox"

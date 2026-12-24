@@ -1,23 +1,31 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
-  ArrowUpRight,
   DownloadSimple,
+  Eye,
+  FilePdf,
   ShoppingBagOpen,
 } from '@phosphor-icons/react';
 import { resolveItemPrice } from '../utils/currency';
+import { getSafeExternalUrl } from '../utils/url';
 
 export default function CatalogCard({
   item,
   currencyCode,
-  onOpenDetail,
   onBuyOrDownload,
 }) {
   const cardRef = useRef(null);
   const rectRef = useRef(null);
+  const [imgFailed, setImgFailed] = useState(false);
 
   const price = resolveItemPrice(item, currencyCode);
   const isPaid = item.pricingType === 'paid';
-  const detailHref = `/item/${encodeURIComponent(item.id)}`;
+  const safePdfUrl = !isPaid ? getSafeExternalUrl(item.downloadUrl) : null;
+  const thumbSrc = !imgFailed ? getSafeExternalUrl(item.thumbnailUrl) || '' : '';
+
+  const statusLabel =
+    String(item.statusBadge || '').trim() || (item.isLatest ? 'Latest' : '');
+  const visibleStack = (item.stack || []).slice(0, 3);
+  const extraStackCount = Math.max(0, (item.stack || []).length - 3);
 
   function handlePointerEnter(e) {
     if (e.pointerType !== 'mouse' || !cardRef.current) return;
@@ -33,8 +41,8 @@ export default function CatalogCard({
     const x = (e.clientX - rect.left) / rect.width;
     const y = (e.clientY - rect.top) / rect.height;
 
-    const rx = (0.5 - y) * 5;
-    const ry = (x - 0.5) * 6;
+    const rx = (0.5 - y) * 4.5;
+    const ry = (x - 0.5) * 5;
     cardRef.current.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
     cardRef.current.style.setProperty('--glare-x', `${(x * 100).toFixed(1)}%`);
     cardRef.current.style.setProperty('--glare-y', `${(y * 100).toFixed(1)}%`);
@@ -48,6 +56,12 @@ export default function CatalogCard({
     cardRef.current.style.setProperty('--glare-opacity', '0');
   }
 
+  function openPrimaryAction(e) {
+    if (safePdfUrl) return;
+    e.preventDefault();
+    onBuyOrDownload(item);
+  }
+
   return (
     <article
       id={`item-${item.id}`}
@@ -55,114 +69,139 @@ export default function CatalogCard({
       onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="catalog-card rounded-[15px] sm:rounded-[18px] p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3 min-w-0"
+      className="catalog-card rounded-[16px] sm:rounded-[18px] overflow-hidden flex flex-col justify-between min-w-0"
     >
-      <div className="min-w-0">
-        {/* Top Meta Badges */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2 sm:mb-2.5">
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-medium bg-[var(--surface-muted)] text-secondary border border-hairline">
-            {item.category}
-          </span>
-
-          <div className="flex items-center gap-1.5">
-            {item.isLatest && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-semibold bg-[var(--accent)] text-[var(--accent-ink)] shadow-xs">
-                <span className="w-1 h-1 rounded-full bg-[var(--accent-ink)]" aria-hidden="true" />
-                Latest
-              </span>
-            )}
-
-            <span
-              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-medium ${
-                isPaid
-                  ? 'bg-[var(--accent-soft)] text-accent'
-                  : 'bg-[var(--success-soft)] text-[var(--success)]'
-              }`}
-            >
-              {isPaid ? 'Paid' : 'Free'}
+      {/* 16:9 Thumbnail & Corner Badges */}
+      <a
+        href={safePdfUrl || `#item-${item.id}`}
+        target={safePdfUrl ? '_blank' : undefined}
+        rel={safePdfUrl ? 'noopener noreferrer' : undefined}
+        onClick={openPrimaryAction}
+        aria-label={safePdfUrl ? `Open PDF: ${item.title}` : item.title}
+        className="group relative block aspect-video w-full overflow-hidden bg-[var(--surface-muted)] border-b border-hairline"
+      >
+        {thumbSrc ? (
+          <img
+            src={thumbSrc}
+            alt={item.title}
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          />
+        ) : (
+          <div className="w-full h-full bg-gradient-to-br from-[#FBF3EC] via-[#EFE9DF] to-[#E5DDD0] flex flex-col items-center justify-center gap-1.5 p-4">
+            <div className="w-10 h-10 rounded-xl bg-[var(--bg-elevated)] border border-hairline shadow-xs flex items-center justify-center text-accent">
+              <FilePdf size={20} weight="duotone" aria-hidden="true" />
+            </div>
+            <span className="font-mono-code text-[10px] uppercase tracking-wider text-muted">
+              {item.category} · PDF
             </span>
           </div>
-        </div>
+        )}
 
-        {/* Clickable Title & Version */}
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="font-display font-bold text-[13px] sm:text-base leading-snug text-primary min-w-0">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black/35 to-transparent"
+        />
+
+        {/* Top-Left Status Badge */}
+        {statusLabel && (
+          <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--accent)] text-[var(--accent-ink)] shadow-xs whitespace-nowrap">
+            {statusLabel === 'Latest' && (
+              <span className="w-1 h-1 rounded-full bg-[var(--accent-ink)]" aria-hidden="true" />
+            )}
+            {statusLabel}
+          </span>
+        )}
+
+        {/* Top-Right Access / Price Badge */}
+        <span
+          className={`absolute top-2.5 right-2.5 inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold shadow-xs whitespace-nowrap ${
+            isPaid
+              ? 'bg-[var(--text-primary)] text-[var(--bg-elevated)]'
+              : 'bg-[var(--success-soft)] text-[var(--success)]'
+          }`}
+        >
+          {isPaid ? price.formatted : 'Free'}
+        </span>
+
+        {/* Bottom-Left Chapter / Depth Badge */}
+        {item.version && (
+          <span className="absolute bottom-2.5 left-2.5 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono-code font-medium bg-[#1C1917]/80 text-[#FFFDF9] backdrop-blur-xs whitespace-nowrap">
+            {item.version}
+          </span>
+        )}
+      </a>
+
+      {/* Body: Title + Tech Stack Only */}
+      <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-3">
+        <div className="space-y-2.5 min-w-0">
+          <h3 className="font-display font-bold text-[14px] sm:text-base leading-snug text-primary line-clamp-2 min-w-0">
             <a
-              href={detailHref}
-              onClick={(e) => {
-                e.preventDefault();
-                onOpenDetail(item.id);
-              }}
-              className="hover:text-accent transition-colors focus-visible:underline"
+              href={safePdfUrl || `#item-${item.id}`}
+              target={safePdfUrl ? '_blank' : undefined}
+              rel={safePdfUrl ? 'noopener noreferrer' : undefined}
+              onClick={openPrimaryAction}
+              className="hover:text-accent transition-colors"
             >
               {item.title}
             </a>
           </h3>
-          {item.version && (
-            <span className="shrink-0 font-mono-code text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--surface-muted)] text-muted">
-              {item.version}
-            </span>
+
+          {visibleStack.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1">
+              {visibleStack.map((tech) => (
+                <span
+                  key={tech}
+                  className="px-2 py-0.5 rounded-md text-[10px] font-mono-code bg-[var(--bg)] text-secondary border border-hairline whitespace-nowrap"
+                >
+                  {tech}
+                </span>
+              ))}
+              {extraStackCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono-code text-muted whitespace-nowrap">
+                  +{extraStackCount}
+                </span>
+              )}
+            </div>
           )}
         </div>
 
-        <p className="mt-1 sm:mt-1.5 text-[11px] sm:text-[13px] text-secondary leading-[1.55] line-clamp-2 sm:line-clamp-3">
-          {item.summary}
-        </p>
-
-        {/* Tech Stack Chips */}
-        <div className="mt-2 sm:mt-2.5 flex flex-wrap gap-1">
-          {item.stack.map((tech) => (
-            <span
-              key={tech}
-              className="px-1.5 sm:px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-mono-code bg-[var(--bg)] text-secondary border border-hairline"
+        {/* Footer Actions: View PDF + Download (Free) or Buy (Paid) */}
+        <div className="pt-2.5 border-t border-hairline">
+          {isPaid ? (
+            <button
+              type="button"
+              onClick={() => onBuyOrDownload(item)}
+              className="w-full inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-3 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-[11px] sm:text-xs font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
             >
-              {tech}
-            </span>
-          ))}
-        </div>
-      </div>
+              <ShoppingBagOpen className="w-3.5 h-3.5" weight="bold" aria-hidden="true" />
+              <span>Buy &amp; Email {price.formatted}</span>
+            </button>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <a
+                href={safePdfUrl || `#item-${item.id}`}
+                target={safePdfUrl ? '_blank' : undefined}
+                rel={safePdfUrl ? 'noopener noreferrer' : undefined}
+                onClick={openPrimaryAction}
+                className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-primary hover:text-accent border border-hairline text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Eye className="w-3.5 h-3.5" weight="bold" aria-hidden="true" />
+                <span>View PDF</span>
+              </a>
 
-      {/* Compact Card Footer Actions */}
-      <div className="pt-2 sm:pt-2.5 border-t border-hairline flex items-center justify-between gap-2">
-        <div className="shrink-0">
-          <div className="text-[8px] sm:text-[9px] font-mono-code uppercase tracking-wider text-muted leading-none">
-            {isPaid ? 'Lifetime' : 'Open'}
-          </div>
-          <div className="font-display font-bold text-[13px] sm:text-base text-primary tabular-nums mt-0.5">
-            {price.formatted}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <a
-            href={detailHref}
-            onClick={(e) => {
-              e.preventDefault();
-              onOpenDetail(item.id);
-            }}
-            className="inline-flex items-center justify-center gap-1 h-7 sm:h-8 px-2.5 sm:px-3 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-primary hover:text-accent text-[10px] sm:text-[11px] font-medium border border-hairline transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <span>Details</span>
-            <ArrowUpRight className="w-2.5 h-2.5 sm:w-3 sm:h-3" weight="bold" aria-hidden="true" />
-          </a>
-
-          <button
-            type="button"
-            onClick={() => onBuyOrDownload(item)}
-            className="inline-flex items-center justify-center gap-1 h-7 sm:h-8 px-2.5 sm:px-3 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-[10px] sm:text-[11px] font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
-          >
-            {isPaid ? (
-              <>
-                <ShoppingBagOpen className="w-3 h-3 sm:w-[13px] sm:h-[13px]" weight="bold" aria-hidden="true" />
-                <span>Buy {price.formatted}</span>
-              </>
-            ) : (
-              <>
-                <DownloadSimple className="w-3 h-3 sm:w-[13px] sm:h-[13px]" weight="bold" aria-hidden="true" />
-                <span>Get Free</span>
-              </>
-            )}
-          </button>
+              <button
+                type="button"
+                onClick={() => onBuyOrDownload(item)}
+                className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-[11px] sm:text-xs font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <DownloadSimple className="w-3.5 h-3.5" weight="bold" aria-hidden="true" />
+                <span>Download</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </article>
