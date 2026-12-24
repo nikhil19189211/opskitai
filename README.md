@@ -19,7 +19,7 @@ React + Vite + Tailwind storefront deployed on **Cloudflare Pages + D1 + R2**, u
    npx wrangler d1 create opskitai-db
    npx wrangler d1 migrations apply opskitai-db --remote
    ```
-2. **Create R2 bucket (`opskitai-projects`)** and uncomment `[[d1_databases]]` / `[[r2_buckets]]` in [`wrangler.toml`](./wrangler.toml) (or bind `DB` and `PROJECTS_BUCKET` in Cloudflare Pages Settings).
+2. **Create R2 bucket (`opskitai-projects`)** and bind `DB` and `PROJECTS_BUCKET` in Cloudflare Pages → **Settings → Bindings**.
 3. **Add Secrets (`npx wrangler pages secret put <NAME>`):**
    - `DOWNLOAD_SIGNING_SECRET` — `openssl rand -hex 32`
    - `ADMIN_PASSWORD` — strong password for `/admin`
