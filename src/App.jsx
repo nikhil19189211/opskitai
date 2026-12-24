@@ -27,6 +27,7 @@ import Footer from './components/Footer';
 
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const CheckoutModal = lazy(() => import('./components/CheckoutModal'));
+const CatalogBot = lazy(() => import('./components/CatalogBot'));
 
 const SITE_ORIGIN = 'https://opskitai.pages.dev';
 const DEFAULT_TITLE = 'OpsKitAI — Resources, Setup Guides & Projects';
@@ -80,7 +81,10 @@ export default function App() {
   const searchInputRef = useRef(null);
   const filterBarRef = useRef(null);
   const tabRefs = useRef({});
+  const catalogSectionRef = useRef(null);
   const cardsTrackRef = useRef(null);
+  const scrollRafRef = useRef(0);
+  const activeCardIdxRef = useRef(0);
   const [activeCardIdx, setActiveCardIdx] = useState(0);
   const [pillStyle, setPillStyle] = useState({ left: 0, top: 0, width: 0, height: 0, opacity: 0 });
   const toastTimerRef = useRef(null);
@@ -241,6 +245,7 @@ export default function App() {
   };
 
   useEffect(() => {
+    activeCardIdxRef.current = 0;
     setActiveCardIdx(0);
     if (cardsTrackRef.current) {
       cardsTrackRef.current.scrollTo({ left: 0, behavior: 'auto' });
@@ -248,21 +253,28 @@ export default function App() {
   }, [activeCategory, priceFilter, onlyLatest, deferredSearch]);
 
   const handleCardsScroll = useCallback(() => {
-    const track = cardsTrackRef.current;
-    if (!track || !track.children.length) return;
-    const center = track.scrollLeft + track.clientWidth / 2;
-    let closestIdx = 0;
-    let closestDist = Infinity;
-    for (let i = 0; i < track.children.length; i += 1) {
-      const child = track.children[i];
-      const childCenter = child.offsetLeft + child.offsetWidth / 2;
-      const dist = Math.abs(center - childCenter);
-      if (dist < closestDist) {
-        closestDist = dist;
-        closestIdx = i;
+    if (scrollRafRef.current) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = 0;
+      const track = cardsTrackRef.current;
+      if (!track || !track.children.length) return;
+      const center = track.scrollLeft + track.clientWidth / 2;
+      let closestIdx = 0;
+      let closestDist = Infinity;
+      for (let i = 0; i < track.children.length; i += 1) {
+        const child = track.children[i];
+        const childCenter = child.offsetLeft + child.offsetWidth / 2;
+        const dist = Math.abs(center - childCenter);
+        if (dist < closestDist) {
+          closestDist = dist;
+          closestIdx = i;
+        }
       }
-    }
-    setActiveCardIdx(closestIdx);
+      if (closestIdx !== activeCardIdxRef.current) {
+        activeCardIdxRef.current = closestIdx;
+        setActiveCardIdx(closestIdx);
+      }
+    });
   }, []);
 
   const scrollToCard = useCallback((idx) => {
@@ -273,8 +285,25 @@ export default function App() {
     if (!target) return;
     const targetLeft = target.offsetLeft - (track.clientWidth - target.offsetWidth) / 2;
     track.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+    activeCardIdxRef.current = clamped;
     setActiveCardIdx(clamped);
   }, []);
+
+  const handlePickRandomFromSection = useCallback(() => {
+    const pool = filteredItems.length ? filteredItems : categoryItems;
+    if (!pool.length) return;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    const safePdf = pick.pricingType === 'free' ? getSafeExternalUrl(pick.downloadUrl) : null;
+    if (safePdf) {
+      window.open(safePdf, '_blank', 'noopener,noreferrer');
+      showToast(`Bot picked: ${pick.title}`);
+      return;
+    }
+    const idx = filteredItems.findIndex((i) => i.id === pick.id);
+    if (idx >= 0) scrollToCard(idx);
+    document.getElementById(`item-${pick.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    showToast(`Bot picked: ${pick.title}`);
+  }, [filteredItems, categoryItems, scrollToCard, showToast]);
 
   function handleSelectCurrency(code) {
     saveCurrencyOverride(code);
@@ -492,9 +521,18 @@ export default function App() {
 
             {/* Main Catalog Section */}
             <section
+              ref={catalogSectionRef}
               id="projectsSection"
-              className="relative pt-5 pb-6 sm:pt-12 sm:pb-12 px-4 sm:px-6 lg:px-8"
+              className="relative overflow-x-clip pt-5 pb-6 sm:pt-12 sm:pb-12 px-4 sm:px-6 lg:px-8"
             >
+              <Suspense fallback={null}>
+                <CatalogBot
+                  containerRef={catalogSectionRef}
+                  activeCategory={activeCategory}
+                  itemCount={filteredItems.length}
+                  onPickRandomItem={handlePickRandomFromSection}
+                />
+              </Suspense>
               <div className="max-w-[1260px] mx-auto">
                 {/* Section Title Pill & Count */}
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -527,7 +565,7 @@ export default function App() {
                           height: `${pillStyle.height}px`,
                           opacity: pillStyle.opacity,
                         }}
-                        className="absolute top-0 left-0 rounded-full bg-[var(--accent)] pointer-events-none transition-all duration-200 ease-out"
+                        className="absolute top-0 left-0 rounded-full bg-[var(--accent)] pointer-events-none transition-[transform,width,height,opacity] duration-200 ease-out"
                       />
 
                       {CATEGORIES.map((category) => {

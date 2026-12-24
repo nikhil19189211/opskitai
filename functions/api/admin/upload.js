@@ -29,13 +29,22 @@ export async function onRequestPost(context) {
       .replace(/[^a-z0-9-_]/g, '-');
     const rawName = url.searchParams.get('filename') || 'upload.bin';
     const safeName = sanitizeFilename(rawName, 'upload.bin').replace(/\s+/g, '-');
+    if (scope === 'public' && /\.(html?|xhtml|js|mjs|cjs|php)$/i.test(safeName)) {
+      return Response.json({ error: 'Executable web files cannot be uploaded as public assets.' }, { status: 400 });
+    }
 
     const key = scope === 'public' ? `public/${folder}/${safeName}` : `projects/${itemId}/${safeName}`;
     if (!isSafeR2Key(key)) {
       return Response.json({ error: 'Invalid upload key.' }, { status: 400 });
     }
 
-    const contentType = request.headers.get('Content-Type') || 'application/octet-stream';
+    const rawContentType = (request.headers.get('Content-Type') || 'application/octet-stream')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    const contentType = /html|javascript|ecmascript|xml/.test(rawContentType) && rawContentType !== 'image/svg+xml'
+      ? 'application/octet-stream'
+      : rawContentType || 'application/octet-stream';
     const declaredSize = Number(url.searchParams.get('size') || request.headers.get('Content-Length') || 0);
     if (!request.body) {
       return Response.json({ error: 'Missing file body.' }, { status: 400 });

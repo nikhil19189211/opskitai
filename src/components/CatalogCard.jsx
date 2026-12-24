@@ -15,7 +15,7 @@ export default function CatalogCard({
   className = '',
 }) {
   const cardRef = useRef(null);
-  const rectRef = useRef(null);
+  const tiltRafRef = useRef(0);
   const [failedSrc, setFailedSrc] = useState('');
 
   const price = resolveItemPrice(item, currencyCode);
@@ -31,29 +31,38 @@ export default function CatalogCard({
 
   function handlePointerEnter(e) {
     if (e.pointerType !== 'mouse' || !cardRef.current) return;
-    rectRef.current = cardRef.current.getBoundingClientRect();
+    cardRef.current.style.transition = 'box-shadow 220ms ease, border-color 220ms ease';
   }
 
   function handlePointerMove(e) {
     if (e.pointerType !== 'mouse' || !cardRef.current) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const { clientX, clientY } = e;
+    if (tiltRafRef.current) return;
 
-    const rect = rectRef.current || cardRef.current.getBoundingClientRect();
-    rectRef.current = rect;
-    const x = (e.clientX - rect.left) / rect.width;
-    const y = (e.clientY - rect.top) / rect.height;
-
-    const rx = (0.5 - y) * 4.5;
-    const ry = (x - 0.5) * 5;
-    cardRef.current.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
-    cardRef.current.style.setProperty('--glare-x', `${(x * 100).toFixed(1)}%`);
-    cardRef.current.style.setProperty('--glare-y', `${(y * 100).toFixed(1)}%`);
-    cardRef.current.style.setProperty('--glare-opacity', '1');
+    tiltRafRef.current = requestAnimationFrame(() => {
+      tiltRafRef.current = 0;
+      const el = cardRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const x = (clientX - rect.left) / rect.width;
+      const y = (clientY - rect.top) / rect.height;
+      const rx = (0.5 - y) * 4.5;
+      const ry = (x - 0.5) * 5;
+      el.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      el.style.setProperty('--glare-x', `${(x * 100).toFixed(1)}%`);
+      el.style.setProperty('--glare-y', `${(y * 100).toFixed(1)}%`);
+      el.style.setProperty('--glare-opacity', '1');
+    });
   }
 
   function handlePointerLeave() {
-    rectRef.current = null;
+    if (tiltRafRef.current) {
+      cancelAnimationFrame(tiltRafRef.current);
+      tiltRafRef.current = 0;
+    }
     if (!cardRef.current) return;
+    cardRef.current.style.transition = '';
     cardRef.current.style.transform = '';
     cardRef.current.style.setProperty('--glare-opacity', '0');
   }

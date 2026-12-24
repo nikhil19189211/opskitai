@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { ArrowUpRight, BookOpenText, InstagramLogo, Terminal } from '@phosphor-icons/react';
+import { ArrowUpRight, BookOpenText, CaretLeft, CaretRight, InstagramLogo, Terminal } from '@phosphor-icons/react';
 import { REEL_HIGHLIGHTS } from '../data/catalog';
 
-function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef }) {
+function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef, style }) {
   const staggerDelay = `${(idx % REEL_HIGHLIGHTS.length) * -1.1}s`;
   const videoRef = useRef(null);
 
@@ -17,7 +17,8 @@ function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef
   return (
     <div
       ref={(el) => registerCardRef(idx, el)}
-      className={`reel-strip-card group relative shrink-0 w-[114px] sm:w-[158px] aspect-[9/16] rounded-[15px] sm:rounded-[18px] bg-gradient-to-br ${item.gradient} text-left overflow-hidden shadow-[0_12px_26px_-14px_rgba(28,25,23,0.38)] border border-white/20`}
+      style={style}
+      className={`reel-strip-card group absolute shrink-0 w-[118px] sm:w-[158px] aspect-[9/16] rounded-[15px] sm:rounded-[18px] bg-gradient-to-br ${item.gradient} text-left overflow-hidden border border-white/25`}
     >
       {item.isLatest && (
         <span className="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-[var(--accent)] text-[#FFFDF9] text-[8px] sm:text-[9px] font-semibold shadow-md border border-white/30 pointer-events-none">
@@ -155,8 +156,10 @@ export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, 
   const trackRef = useRef(null);
   const cardRefs = useRef([]);
   const didDragRef = useRef(false);
+  const nudgeCylinderRef = useRef(null);
 
   const items = [...reels, ...reels];
+  const faceCount = Math.max(1, items.length);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -164,29 +167,32 @@ export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, 
     if (!stage || !track) return;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const baseCount = reels.length;
+    const angleStep = 360 / faceCount;
 
-    let loopSpan = 0;
-    let stageWidth = 0;
-    let cardBounds = [];
+    let radius = 480;
+    let cardElements = [];
     let cardVideos = [];
 
-    function measure() {
-      stageWidth = stage.clientWidth || window.innerWidth;
-      const cards = cardRefs.current.filter(Boolean);
-      cardBounds = cards.map((el) => ({
-        left: el.offsetLeft,
-        right: el.offsetLeft + el.offsetWidth,
-      }));
-      cardVideos = cards.map((el) => el.querySelector('video'));
-      loopSpan =
-        cards.length > baseCount
-          ? cards[baseCount].offsetLeft - cards[0].offsetLeft
-          : track.scrollWidth / 2;
+    function measureAndLayout() {
+      const stageWidth = stage.clientWidth || window.innerWidth;
+      const isSm = stageWidth < 640;
+      const minCircumference = isSm
+        ? Math.max(2950, faceCount * 140)
+        : Math.max(stageWidth * 3.15, faceCount * 194);
+      radius = Math.round(minCircumference / (2 * Math.PI));
+
+      cardElements = cardRefs.current.slice(0, faceCount).filter(Boolean);
+      cardVideos = cardElements.map((el) => el.querySelector('video'));
+
+      for (let i = 0; i < cardElements.length; i += 1) {
+        const el = cardElements[i];
+        el.style.transform = `rotateY(${(i * angleStep).toFixed(2)}deg) translateZ(${radius}px)`;
+      }
     }
 
-    let offset = 0;
+    let rotation = 0;
     let velocity = 0;
+    let autoSpinRate = 0;
     let isDragging = false;
     let dragStartX = 0;
     let lastX = 0;
@@ -195,34 +201,74 @@ export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, 
     let isVisible = true;
     let rafId = 0;
     let prevTime = performance.now();
-    let lastVideoSync = 0;
+    let lastSyncTime = 0;
+    const prevState = [];
 
-    function wrapOffset() {
-      if (loopSpan <= 0) return;
-      while (offset <= -loopSpan) offset += loopSpan;
-      while (offset > 0) offset -= loopSpan;
-    }
+    function applyCylinderFrame(syncVideos = false, forcePauseAll = false) {
+      const zPush = -Math.round(radius * 0.86);
+      track.style.transform = `translateZ(${zPush}px) rotateY(${rotation.toFixed(4)}deg)`;
 
-    function syncVisibleVideos(forcePauseAll = false) {
-      const margin = 180;
-      for (let i = 0; i < cardVideos.length; i += 1) {
-        const vid = cardVideos[i];
-        if (!vid) continue;
-        const bounds = cardBounds[i];
-        const inView =
-          !forcePauseAll &&
-          isVisible &&
-          bounds &&
-          offset + bounds.right >= -margin &&
-          offset + bounds.left <= stageWidth + margin;
+      let bestIdx = -1;
+      let bestFacing = -1;
+      const facings = new Array(cardElements.length);
 
-        if (inView) {
-          if (vid.paused) vid.play().catch(() => {});
-        } else if (!vid.paused) {
-          vid.pause();
+      for (let i = 0; i < cardElements.length; i += 1) {
+        const worldRad = ((i * angleStep + rotation) * Math.PI) / 180;
+        const facing = Math.cos(worldRad);
+        facings[i] = facing;
+        if (facing > bestFacing) {
+          bestFacing = facing;
+          bestIdx = i;
+        }
+      }
+
+      const videoThreshold = (stage.clientWidth || window.innerWidth) < 640 ? 0.86 : 0.72;
+
+      for (let i = 0; i < cardElements.length; i += 1) {
+        const el = cardElements[i];
+        const facing = facings[i];
+        const frontVisible = facing > 0.05;
+        const isCenterFocus = i === bestIdx && facing > 0.96;
+        const nextOpacity = !frontVisible
+          ? 0
+          : isCenterFocus
+            ? 1
+            : Number(Math.max(0.45, Math.min(0.76, 0.34 + facing * 0.44)).toFixed(2));
+        const nextPE = frontVisible ? 'auto' : 'none';
+
+        const prev = prevState[i];
+        if (!prev || prev.active !== isCenterFocus) {
+          el.classList.toggle('reel-card-active', isCenterFocus);
+        }
+        if (!prev || prev.pe !== nextPE) {
+          el.style.pointerEvents = nextPE;
+        }
+        if (!prev || Math.abs(prev.opacity - nextOpacity) >= 0.01) {
+          el.style.opacity = String(nextOpacity);
+        }
+        prevState[i] = { active: isCenterFocus, pe: nextPE, opacity: nextOpacity };
+
+        if (syncVideos) {
+          const vid = cardVideos[i];
+          if (!vid) continue;
+          const shouldPlay = !forcePauseAll && isVisible && (isCenterFocus || facing > videoThreshold);
+          if (shouldPlay) {
+            if (vid.paused) vid.play().catch(() => {});
+          } else if (!vid.paused) {
+            vid.pause();
+          }
         }
       }
     }
+
+    nudgeCylinderRef.current = (dir) => {
+      if (reducedMotion) {
+        rotation += dir * angleStep;
+        applyCylinderFrame(true);
+        return;
+      }
+      velocity += dir * angleStep * 3.6;
+    };
 
     function tick(now) {
       if (!isVisible) {
@@ -230,28 +276,27 @@ export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, 
         return;
       }
 
-      const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
+      const dt = Math.min(0.04, Math.max(0.001, (now - prevTime) / 1000));
       prevTime = now;
 
       if (!isDragging) {
-        if (Math.abs(velocity) > 2) {
-          offset += velocity * dt;
-          velocity *= Math.pow(0.05, dt);
+        if (Math.abs(velocity) > 0.35) {
+          rotation += velocity * dt;
+          velocity *= Math.exp(-3.2 * dt);
+          autoSpinRate = 0;
         } else {
           velocity = 0;
-          if (!reducedMotion && !isHovered) {
-            offset -= 38 * dt;
-          }
+          const targetSpin = !reducedMotion && !isHovered ? -7.5 : 0;
+          autoSpinRate += (targetSpin - autoSpinRate) * (1 - Math.exp(-4 * dt));
+          rotation += autoSpinRate * dt;
         }
+      } else {
+        autoSpinRate = 0;
       }
 
-      wrapOffset();
-      track.style.transform = `translate3d(${offset.toFixed(1)}px, 0, 0)`;
-
-      if (now - lastVideoSync >= 220) {
-        lastVideoSync = now;
-        syncVisibleVideos();
-      }
+      const shouldSyncVideos = now - lastSyncTime >= 220;
+      if (shouldSyncVideos) lastSyncTime = now;
+      applyCylinderFrame(shouldSyncVideos);
 
       rafId = requestAnimationFrame(tick);
     }
@@ -276,10 +321,11 @@ export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, 
         }
       }
       const now = performance.now();
-      const dtMs = Math.max(4, now - lastMoveTime);
+      const dtSec = Math.max(0.004, (now - lastMoveTime) / 1000);
       const dx = e.clientX - lastX;
-      offset += dx;
-      velocity = (dx / dtMs) * 1000;
+      const degDelta = dx * (180 / (Math.PI * Math.max(260, radius)));
+      rotation += degDelta;
+      velocity = degDelta / dtSec;
       lastX = e.clientX;
       lastMoveTime = now;
     }
@@ -299,10 +345,26 @@ export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, 
       if (e.pointerType === 'mouse') isHovered = false;
     }
 
-    measure();
-    const ro = new ResizeObserver(measure);
+    function onWheel(e) {
+      const horizontalIntent = Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey;
+      if (!horizontalIntent) return;
+      e.preventDefault();
+      const deltaPx = Math.abs(e.deltaX) >= Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      const degPerPx = 180 / (Math.PI * Math.max(260, radius));
+      const stepDeg = -deltaPx * degPerPx * 0.85;
+      rotation += stepDeg;
+      velocity = Math.max(-95, Math.min(95, velocity + stepDeg * 4.2));
+    }
+
+    measureAndLayout();
+    applyCylinderFrame(true);
+
+    const ro = new ResizeObserver(() => {
+      measureAndLayout();
+      applyCylinderFrame(true);
+    });
     ro.observe(stage);
-    window.addEventListener('resize', measure);
+    window.addEventListener('resize', measureAndLayout);
 
     stage.addEventListener('pointerdown', onPointerDown);
     stage.addEventListener('pointermove', onPointerMove);
@@ -310,6 +372,7 @@ export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, 
     stage.addEventListener('pointercancel', onPointerEnd);
     stage.addEventListener('pointerenter', onPointerEnter);
     stage.addEventListener('pointerleave', onPointerLeave);
+    stage.addEventListener('wheel', onWheel, { passive: false });
 
     let io = null;
     if ('IntersectionObserver' in window) {
@@ -317,7 +380,7 @@ export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, 
         (entries) => {
           const entry = entries[0];
           isVisible = Boolean(entry?.isIntersecting);
-          syncVisibleVideos(!isVisible);
+          applyCylinderFrame(true, !isVisible);
           if (isVisible && !rafId) {
             prevTime = performance.now();
             rafId = requestAnimationFrame(tick);
@@ -329,22 +392,23 @@ export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, 
     }
 
     prevTime = performance.now();
-    syncVisibleVideos();
     rafId = requestAnimationFrame(tick);
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
       ro.disconnect();
       io?.disconnect();
-      window.removeEventListener('resize', measure);
+      window.removeEventListener('resize', measureAndLayout);
       stage.removeEventListener('pointerdown', onPointerDown);
       stage.removeEventListener('pointermove', onPointerMove);
       stage.removeEventListener('pointerup', onPointerEnd);
       stage.removeEventListener('pointercancel', onPointerEnd);
       stage.removeEventListener('pointerenter', onPointerEnter);
       stage.removeEventListener('pointerleave', onPointerLeave);
+      stage.removeEventListener('wheel', onWheel);
+      nudgeCylinderRef.current = null;
     };
-  }, [reels]);
+  }, [faceCount]);
 
   function handleSelect(item) {
     if (didDragRef.current) {
@@ -367,21 +431,49 @@ export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, 
   return (
     <section
       aria-label="Featured 9:16 reels and live build previews"
-      className="relative py-4 sm:py-6 overflow-hidden"
+      className="relative py-2 sm:py-4 overflow-hidden"
     >
-      <div ref={stageRef} className="reel-stage relative w-full overflow-hidden">
+      <div
+        ref={stageRef}
+        className="reel-stage relative w-full h-[246px] sm:h-[336px] flex items-center justify-center cursor-grab active:cursor-grabbing"
+      >
+        {/* Soft Floor Reflection / Ground Shadow */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-20 lg:w-28 z-10 bg-gradient-to-r from-[var(--bg)] to-transparent"
+          className="pointer-events-none absolute bottom-1 sm:bottom-2 left-1/2 -translate-x-1/2 w-[78%] max-w-[820px] h-8 sm:h-11 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(28,25,23,0.18)_0%,rgba(194,65,12,0.08)_44%,transparent_72%)]"
+        />
+
+        {/* Desktop Prev / Next Circular Arrows */}
+        <button
+          type="button"
+          onClick={() => nudgeCylinderRef.current?.(1)}
+          aria-label="Previous reel"
+          className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full bg-[var(--bg-elevated)]/95 border border-hairline shadow-md text-primary hover:text-accent hover:border-[var(--accent)]/45 transition-colors cursor-pointer absolute left-4 lg:left-8 top-1/2 -translate-y-1/2 z-[70]"
+        >
+          <CaretLeft size={16} weight="bold" aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => nudgeCylinderRef.current?.(-1)}
+          aria-label="Next reel"
+          className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full bg-[var(--bg-elevated)]/95 border border-hairline shadow-md text-primary hover:text-accent hover:border-[var(--accent)]/45 transition-colors cursor-pointer absolute right-4 lg:right-8 top-1/2 -translate-y-1/2 z-[70]"
+        >
+          <CaretRight size={16} weight="bold" aria-hidden="true" />
+        </button>
+
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-20 lg:w-28 z-[60] bg-gradient-to-r from-[var(--bg)] to-transparent"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-20 lg:w-28 z-10 bg-gradient-to-l from-[var(--bg)] to-transparent"
+          className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-20 lg:w-28 z-[60] bg-gradient-to-l from-[var(--bg)] to-transparent"
         />
 
         <div
           ref={trackRef}
-          className="reel-strip-track flex items-center gap-3.5 sm:gap-6 py-2 px-4"
+          className="reel-strip-track relative w-full h-full flex items-center justify-center"
         >
           {items.map((item, idx) => (
             <ReelCard

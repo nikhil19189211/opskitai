@@ -31,6 +31,10 @@ export async function onRequestGet(context) {
     headers.set('etag', object.httpEtag);
     headers.set('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
     headers.set('X-Content-Type-Options', 'nosniff');
+    headers.set(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'none'; base-uri 'none'; frame-ancestors 'self'"
+    );
 
     return new Response(object.body, { status: 200, headers });
   } catch (error) {

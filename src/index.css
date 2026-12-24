@@ -151,10 +151,10 @@
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 220ms ease;
-  transform-style: preserve-3d;
+  will-change: transform;
 }
 
 .catalog-card::after {
@@ -194,15 +194,43 @@
   font-weight: 600;
 }
 
-/* Full-bleed 9:16 Reel Showcase Stage */
+/* Full-bleed 9:16 3D Cylinder Reel Showcase Stage */
 .reel-stage {
+  perspective: 1000px;
+  perspective-origin: 50% 50%;
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
 }
 
+@media (min-width: 640px) {
+  .reel-stage {
+    perspective: 1450px;
+  }
+}
+
 .reel-strip-track {
+  transform-style: preserve-3d;
   will-change: transform;
+}
+
+.reel-strip-card {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+  box-shadow:
+    0 22px 40px -18px rgba(28, 25, 23, 0.48),
+    0 8px 16px -8px rgba(28, 25, 23, 0.22),
+    inset 0 1px 0 rgba(255, 253, 249, 0.28);
+  transition: box-shadow 220ms ease;
+}
+
+.reel-strip-card.reel-card-active {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 26px 48px -14px rgba(194, 65, 12, 0.45),
+    inset 0 1px 0 rgba(255, 253, 249, 0.45);
 }
 
 @keyframes reelProgress {
@@ -293,6 +321,7 @@
     animation: none;
   }
   .catalog-card,
+  .reel-strip-card,
   .animate-panel {
     transition: none;
     animation: none;
