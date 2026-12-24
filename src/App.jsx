@@ -9,7 +9,7 @@ import {
   lazy,
   Suspense,
 } from 'react';
-import { Stack, MagnifyingGlass, Sparkle, CheckCircle, EnvelopeSimple, X } from '@phosphor-icons/react';
+import { Stack, MagnifyingGlass, Sparkle, CheckCircle, EnvelopeSimple, X, CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { CATALOG_ITEMS, CATEGORIES, REEL_HIGHLIGHTS } from './data/catalog';
 import {
   getInitialCurrencyState,
@@ -80,6 +80,8 @@ export default function App() {
   const searchInputRef = useRef(null);
   const filterBarRef = useRef(null);
   const tabRefs = useRef({});
+  const cardsTrackRef = useRef(null);
+  const [activeCardIdx, setActiveCardIdx] = useState(0);
   const [pillStyle, setPillStyle] = useState({ left: 0, top: 0, width: 0, height: 0, opacity: 0 });
   const toastTimerRef = useRef(null);
 
@@ -237,6 +239,42 @@ export default function App() {
     setOnlyLatest(false);
     setSearchQuery('');
   };
+
+  useEffect(() => {
+    setActiveCardIdx(0);
+    if (cardsTrackRef.current) {
+      cardsTrackRef.current.scrollTo({ left: 0, behavior: 'auto' });
+    }
+  }, [activeCategory, priceFilter, onlyLatest, deferredSearch]);
+
+  const handleCardsScroll = useCallback(() => {
+    const track = cardsTrackRef.current;
+    if (!track || !track.children.length) return;
+    const center = track.scrollLeft + track.clientWidth / 2;
+    let closestIdx = 0;
+    let closestDist = Infinity;
+    for (let i = 0; i < track.children.length; i += 1) {
+      const child = track.children[i];
+      const childCenter = child.offsetLeft + child.offsetWidth / 2;
+      const dist = Math.abs(center - childCenter);
+      if (dist < closestDist) {
+        closestDist = dist;
+        closestIdx = i;
+      }
+    }
+    setActiveCardIdx(closestIdx);
+  }, []);
+
+  const scrollToCard = useCallback((idx) => {
+    const track = cardsTrackRef.current;
+    if (!track || !track.children.length) return;
+    const clamped = Math.max(0, Math.min(idx, track.children.length - 1));
+    const target = track.children[clamped];
+    if (!target) return;
+    const targetLeft = target.offsetLeft - (track.clientWidth - target.offsetWidth) / 2;
+    track.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+    setActiveCardIdx(clamped);
+  }, []);
 
   function handleSelectCurrency(code) {
     saveCurrencyOverride(code);
@@ -598,18 +636,73 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Spacious Catalog Grid */}
+                {/* Mobile Horizontal Slider (<sm) + Desktop Grid (sm+) */}
                 {filteredItems.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-7">
-                    {filteredItems.map((item) => (
-                      <CatalogCard
-                        key={item.id}
-                        item={item}
-                        currencyCode={currencyState.code}
-                        onBuyOrDownload={handleBuyOrDownload}
-                      />
-                    ))}
-                  </div>
+                  <>
+                    <div
+                      ref={cardsTrackRef}
+                      onScroll={handleCardsScroll}
+                      className="flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-2 -mx-4 px-4 no-scrollbar scroll-smooth sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-7"
+                    >
+                      {filteredItems.map((item) => (
+                        <CatalogCard
+                          key={item.id}
+                          item={item}
+                          currencyCode={currencyState.code}
+                          onBuyOrDownload={handleBuyOrDownload}
+                          className="shrink-0 w-[85%] max-w-[330px] snap-center sm:w-auto sm:max-w-none sm:snap-none"
+                        />
+                      ))}
+                    </div>
+
+                    {filteredItems.length > 1 && (
+                      <div className="sm:hidden mt-3 flex items-center justify-between gap-2 px-0.5">
+                        <div className="flex items-center gap-1.5" role="tablist" aria-label="Card slide indicator">
+                          {filteredItems.map((item, idx) => {
+                            const isCurrent = idx === activeCardIdx;
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => scrollToCard(idx)}
+                                aria-label={`Go to card ${idx + 1}: ${item.title}`}
+                                aria-selected={isCurrent}
+                                className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer ${
+                                  isCurrent
+                                    ? 'w-5 bg-[var(--accent)]'
+                                    : 'w-1.5 bg-[var(--border-strong)]'
+                                }`}
+                              />
+                            );
+                          })}
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono-code text-[10px] text-muted tabular-nums mr-1">
+                            {activeCardIdx + 1} / {filteredItems.length}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => scrollToCard(activeCardIdx - 1)}
+                            disabled={activeCardIdx === 0}
+                            aria-label="Previous card"
+                            className="w-7 h-7 rounded-full surface-card inline-flex items-center justify-center text-primary disabled:opacity-40 cursor-pointer"
+                          >
+                            <CaretLeft size={13} weight="bold" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => scrollToCard(activeCardIdx + 1)}
+                            disabled={activeCardIdx >= filteredItems.length - 1}
+                            aria-label="Next card"
+                            className="w-7 h-7 rounded-full surface-card inline-flex items-center justify-center text-primary disabled:opacity-40 cursor-pointer"
+                          >
+                            <CaretRight size={13} weight="bold" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
                 ) : (
                   <div className="surface-card rounded-[16px] sm:rounded-[20px] p-6 sm:p-8 text-center max-w-md mx-auto">
                     <Sparkle className="w-5 h-5 sm:w-6 sm:h-6 text-accent mx-auto mb-2" weight="duotone" aria-hidden="true" />

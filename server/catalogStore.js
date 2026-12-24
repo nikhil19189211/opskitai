@@ -117,7 +117,13 @@ export async function getCatalogData(env, { includePrivate = false, includeUnpub
       (includePrivate ? staticItems : staticItems.map(stripPrivateFields)).map((item) => [item.id, item])
     );
     for (const p of dbProducts) {
-      productMap.set(p.id, p);
+      const staticMatch = productMap.get(p.id);
+      productMap.set(p.id, {
+        ...staticMatch,
+        ...p,
+        thumbnailUrl: p.thumbnailUrl || staticMatch?.thumbnailUrl || '',
+        statusBadge: p.statusBadge || staticMatch?.statusBadge || '',
+      });
     }
 
     const reelMap = new Map(staticReels.map((r) => [r.id, r]));

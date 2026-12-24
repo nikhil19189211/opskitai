@@ -12,15 +12,17 @@ export default function CatalogCard({
   item,
   currencyCode,
   onBuyOrDownload,
+  className = '',
 }) {
   const cardRef = useRef(null);
   const rectRef = useRef(null);
-  const [imgFailed, setImgFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState('');
 
   const price = resolveItemPrice(item, currencyCode);
   const isPaid = item.pricingType === 'paid';
   const safePdfUrl = !isPaid ? getSafeExternalUrl(item.downloadUrl) : null;
-  const thumbSrc = !imgFailed ? getSafeExternalUrl(item.thumbnailUrl) || '' : '';
+  const rawThumbSrc = getSafeExternalUrl(item.thumbnailUrl) || '';
+  const thumbSrc = rawThumbSrc && failedSrc !== rawThumbSrc ? rawThumbSrc : '';
 
   const statusLabel =
     String(item.statusBadge || '').trim() || (item.isLatest ? 'Latest' : '');
@@ -69,7 +71,7 @@ export default function CatalogCard({
       onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="catalog-card rounded-[16px] sm:rounded-[18px] overflow-hidden flex flex-col justify-between min-w-0"
+      className={`catalog-card rounded-[16px] sm:rounded-[18px] overflow-hidden flex flex-col justify-between min-w-0 ${className}`}
     >
       {/* 16:9 Thumbnail & Corner Badges */}
       <a
@@ -86,7 +88,7 @@ export default function CatalogCard({
             alt={item.title}
             loading="lazy"
             decoding="async"
-            onError={() => setImgFailed(true)}
+            onError={() => setFailedSrc(rawThumbSrc)}
             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           />
         ) : (
