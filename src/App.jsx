@@ -10,7 +10,7 @@ import {
   Suspense,
 } from 'react';
 import { Stack, MagnifyingGlass, Sparkle, CheckCircle, EnvelopeSimple, X } from '@phosphor-icons/react';
-import { CATALOG_ITEMS, CATEGORIES } from './data/catalog';
+import { CATALOG_ITEMS, CATEGORIES, REEL_HIGHLIGHTS } from './data/catalog';
 import {
   getInitialCurrencyState,
   detectVisitorCurrency,
@@ -26,6 +26,7 @@ import CatalogCard from './components/CatalogCard';
 import ItemDetailPage from './components/ItemDetailPage';
 import Footer from './components/Footer';
 
+const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const CheckoutModal = lazy(() => import('./components/CheckoutModal'));
 
 const SITE_ORIGIN = 'https://opskitai.pages.dev';
@@ -52,6 +53,12 @@ function getPaymentBannerFromLocation() {
   };
 }
 
+function isAdminLocation() {
+  if (typeof window === 'undefined') return false;
+  const cleanPath = window.location.pathname.replace(/\/+$/g, '') || '/';
+  return cleanPath === '/admin' || window.location.hash === '#/admin';
+}
+
 function getItemIdFromLocation() {
   if (typeof window === 'undefined') return null;
   const hashMatch = window.location.hash.match(/^#\/item\/([^/?#]+)/);
@@ -62,7 +69,10 @@ function getItemIdFromLocation() {
 
 export default function App() {
   const [currencyState, setCurrencyState] = useState(getInitialCurrencyState);
+  const [isAdminRoute, setIsAdminRoute] = useState(isAdminLocation);
   const [activeItemId, setActiveItemId] = useState(getItemIdFromLocation);
+  const [catalogItems, setCatalogItems] = useState(CATALOG_ITEMS);
+  const [reelHighlights, setReelHighlights] = useState(REEL_HIGHLIGHTS);
   const [activeCategory, setActiveCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const deferredSearch = useDeferredValue(searchQuery);
@@ -95,6 +105,33 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
+  const loadLiveCatalog = useCallback(async (signal) => {
+    try {
+      const res = await fetch('/api/catalog', {
+        signal,
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) return;
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('application/json')) return;
+      const data = await res.json();
+      if (Array.isArray(data?.items) && data.items.length > 0) {
+        setCatalogItems(data.items);
+      }
+      if (Array.isArray(data?.reels) && data.reels.length > 0) {
+        setReelHighlights(data.reels);
+      }
+    } catch {
+      // Fallback silently to static catalog during local vite dev
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadLiveCatalog(controller.signal);
+    return () => controller.abort();
+  }, [loadLiveCatalog]);
+
   // Normalize legacy `#/item/<id>` hash URLs cleanly and sync Back/Forward navigation
   useEffect(() => {
     const legacyMatch = window.location.hash.match(/^#\/item\/([^/?#]+)/);
@@ -103,7 +140,9 @@ export default function App() {
     }
 
     function handleRouteChange() {
-      const nextId = getItemIdFromLocation();
+      const adminActive = isAdminLocation();
+      const nextId = adminActive ? null : getItemIdFromLocation();
+      setIsAdminRoute(adminActive);
       setActiveItemId(nextId);
       if (nextId) {
         window.scrollTo({ top: 0, behavior: 'auto' });
@@ -118,8 +157,8 @@ export default function App() {
   }, []);
 
   const activeDetailItem = useMemo(
-    () => (activeItemId ? CATALOG_ITEMS.find((i) => i.id === activeItemId) || null : null),
-    [activeItemId]
+    () => (activeItemId ? catalogItems.find((i) => i.id === activeItemId) || null : null),
+    [activeItemId, catalogItems]
   );
 
   // Sync title, description, canonical URL, and noindex state on client route changes
@@ -130,7 +169,11 @@ export default function App() {
     };
     const canonicalEl = document.querySelector('link[rel="canonical"]');
 
-    if (activeItemId && activeDetailItem) {
+    if (isAdminRoute) {
+      document.title = 'Admin — OpsKitAI';
+      setMetaContent('meta[name="robots"]', 'noindex, nofollow');
+      if (canonicalEl) canonicalEl.setAttribute('href', `${SITE_ORIGIN}/admin`);
+    } else if (activeItemId && activeDetailItem) {
       const pageUrl = `${SITE_ORIGIN}/item/${encodeURIComponent(activeDetailItem.id)}`;
       document.title = `${activeDetailItem.title} — OpsKitAI`;
       setMetaContent('meta[name="description"]', activeDetailItem.summary || DEFAULT_DESCRIPTION);
@@ -146,13 +189,14 @@ export default function App() {
       setMetaContent('meta[name="robots"]', DEFAULT_ROBOTS);
       if (canonicalEl) canonicalEl.setAttribute('href', `${SITE_ORIGIN}/`);
     }
-  }, [activeItemId, activeDetailItem]);
+  }, [isAdminRoute, activeItemId, activeDetailItem]);
 
   const navigateToItem = useCallback((itemId) => {
     const targetPath = `/item/${encodeURIComponent(itemId)}`;
     if (window.location.pathname !== targetPath || window.location.hash) {
       window.history.pushState({ itemId }, '', targetPath);
     }
+    setIsAdminRoute(false);
     setActiveItemId(itemId);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
@@ -161,6 +205,7 @@ export default function App() {
     if (window.location.pathname !== '/' || window.location.hash) {
       window.history.pushState({}, '', '/');
     }
+    setIsAdminRoute(false);
     setActiveItemId(null);
   }, []);
 
@@ -198,15 +243,15 @@ export default function App() {
 
   const stats = useMemo(() => {
     return {
-      guides: CATALOG_ITEMS.filter((i) => i.category === 'Setup Guides').length,
-      freeProjects: CATALOG_ITEMS.filter((i) => i.category === 'Free Project').length,
-      paidProjects: CATALOG_ITEMS.filter((i) => i.category === 'Paid Project').length,
+      guides: catalogItems.filter((i) => i.category === 'Setup Guides').length,
+      freeProjects: catalogItems.filter((i) => i.category === 'Free Project').length,
+      paidProjects: catalogItems.filter((i) => i.category === 'Paid Project').length,
     };
-  }, []);
+  }, [catalogItems]);
 
   const filteredItems = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
-    return CATALOG_ITEMS.filter((item) => {
+    return catalogItems.filter((item) => {
       const matchesCat = activeCategory === 'All' || item.category === activeCategory;
       if (!matchesCat) return false;
       if (!q) return true;
@@ -216,7 +261,7 @@ export default function App() {
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [activeCategory, deferredSearch]);
+  }, [catalogItems, activeCategory, deferredSearch]);
 
   function handleSelectCurrency(code) {
     saveCurrencyOverride(code);
@@ -333,7 +378,7 @@ export default function App() {
   }
 
   function handleSelectHighlight(highlight) {
-    const targetItem = CATALOG_ITEMS.find((i) => i.id === highlight.catalogId);
+    const targetItem = catalogItems.find((i) => i.id === highlight.catalogId);
     if (targetItem) {
       navigateToItem(targetItem.id);
     } else {
@@ -387,9 +432,22 @@ export default function App() {
           </div>
         )}
 
-        {activeItemId ? (
+        {isAdminRoute ? (
+          <Suspense
+            fallback={
+              <div className="py-16 text-center text-xs text-muted">Loading Admin Workspace...</div>
+            }
+          >
+            <AdminPanel
+              onBackToSite={navigateHome}
+              onCatalogUpdated={() => loadLiveCatalog()}
+              onNotify={showToast}
+            />
+          </Suspense>
+        ) : activeItemId ? (
           <ItemDetailPage
             item={activeDetailItem}
+            allItems={catalogItems}
             currencyCode={currencyState.code}
             onBack={navigateHome}
             onSelectItem={navigateToItem}
@@ -405,7 +463,11 @@ export default function App() {
               }}
             />
 
-            <ReelStrip onSelectHighlight={handleSelectHighlight} onOpenGuide={navigateToItem} />
+            <ReelStrip
+              reels={reelHighlights}
+              onSelectHighlight={handleSelectHighlight}
+              onOpenGuide={navigateToItem}
+            />
 
             {/* Main Catalog Section */}
             <section

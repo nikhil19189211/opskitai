@@ -232,6 +232,18 @@ const todayIso = new Date().toISOString().slice(0, 10);
 fs.writeFileSync(templatePath, buildHomeHtml(baseHtml), 'utf8');
 fs.writeFileSync(path.join(distDir, '404.html'), build404Html(baseHtml), 'utf8');
 
+// Admin route static entry (noindex, nofollow)
+const adminDir = path.join(distDir, 'admin');
+fs.mkdirSync(adminDir, { recursive: true });
+let adminHtml = replaceTagAttr(baseHtml, /<title>[\s\S]*?<\/title>/, '<title>Admin — OpsKitAI</title>');
+adminHtml = replaceTagAttr(adminHtml, /\s*<link\s+rel="canonical"\s+href="[^"]*"\s*\/>/, '');
+adminHtml = replaceTagAttr(
+  adminHtml,
+  /<meta\s+name="robots"\s+content="[^"]*"\s*\/>/,
+  '<meta name="robots" content="noindex, nofollow" />'
+);
+fs.writeFileSync(path.join(adminDir, 'index.html'), adminHtml, 'utf8');
+
 for (const item of CATALOG_ITEMS) {
   const itemDir = path.join(distDir, 'item', item.id);
   fs.mkdirSync(itemDir, { recursive: true });

@@ -14,23 +14,6 @@ import {
 import { resolveItemPrice } from '../utils/currency';
 import { getSafeExternalUrl } from '../utils/url';
 
-function buildCheckoutRedirectUrl(baseUrl, email, itemId) {
-  try {
-    const parsed = new URL(baseUrl, window.location.origin);
-    const host = parsed.hostname.toLowerCase();
-    if (host.includes('stripe.com')) {
-      parsed.searchParams.set('prefilled_email', email);
-      parsed.searchParams.set('client_reference_id', itemId);
-    } else if (host.includes('razorpay.com')) {
-      parsed.searchParams.set('email', email);
-      parsed.searchParams.set('item_id', itemId);
-    }
-    return parsed.toString();
-  } catch {
-    return baseUrl;
-  }
-}
-
 function generatePreviewOrderId() {
   const bytes = new Uint8Array(4);
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
@@ -42,12 +25,7 @@ function generatePreviewOrderId() {
   return `ORD-PREVIEW-${hex}`;
 }
 
-export default function CheckoutModal({
-  item,
-  currencyCode,
-  onClose,
-  onNotify,
-}) {
+export default function CheckoutModal({ item, currencyCode, onClose, onNotify }) {
   const [method, setMethod] = useState(currencyCode === 'INR' ? 'upi' : 'card');
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState('');
@@ -55,6 +33,12 @@ export default function CheckoutModal({
   const [launchedUrl, setLaunchedUrl] = useState('');
   const [previewOrderId, setPreviewOrderId] = useState('');
   const [copied, setCopied] = useState(false);
+
+  const [showResend, setShowResend] = useState(false);
+  const [resendOrderId, setResendOrderId] = useState('');
+  const [resendStatus, setResendStatus] = useState('');
+  const [resendBusy, setResendBusy] = useState(false);
+
   const closeBtnRef = useRef(null);
 
   useEffect(() => {
@@ -64,6 +48,8 @@ export default function CheckoutModal({
     setLaunchedUrl('');
     setPreviewOrderId('');
     setCopied(false);
+    setShowResend(false);
+    setResendStatus('');
     setMethod(currencyCode === 'INR' ? 'upi' : 'card');
     const prevFocused = document.activeElement;
     closeBtnRef.current?.focus();
@@ -85,11 +71,6 @@ export default function CheckoutModal({
   const price = resolveItemPrice(item, currencyCode);
   const isIndia = currencyCode === 'INR';
 
-  const rawPaymentUrl = isIndia
-    ? item.razorpayUrl || item.checkoutUrl
-    : item.stripeUrl || item.checkoutUrl;
-  const externalCheckoutUrl = getSafeExternalUrl(rawPaymentUrl);
-
   const paymentTabs = isIndia
     ? [
         { id: 'upi', label: 'UPI / QR', icon: DeviceMobile },
@@ -98,10 +79,10 @@ export default function CheckoutModal({
       ]
     : [
         { id: 'card', label: 'Intl Card', icon: CreditCard },
-        { id: 'net', label: 'Express Pay', icon: DeviceMobile },
+        { id: 'net', label: 'Apple / GPay', icon: DeviceMobile },
       ];
 
-  function handlePay(e) {
+  async function handlePay(e) {
     e.preventDefault();
     const trimmed = email.trim();
     if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
@@ -110,23 +91,81 @@ export default function CheckoutModal({
     }
 
     setEmailError('');
+    setStep('verifying');
 
-    if (externalCheckoutUrl) {
-      const targetUrl = buildCheckoutRedirectUrl(externalCheckoutUrl, trimmed, item.id);
-      setLaunchedUrl(targetUrl);
+    try {
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          itemId: item.id,
+          email: trimmed,
+          currencyCode,
+        }),
+      });
+
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const data = await res.json();
+        const safeUrl = getSafeExternalUrl(data.checkoutUrl);
+        if (safeUrl) {
+          setLaunchedUrl(safeUrl);
+          setStep('opened');
+          window.open(safeUrl, '_blank', 'noopener,noreferrer');
+          onNotify?.(`Checkout opened — download will be emailed to ${trimmed}`);
+          return;
+        }
+        setPreviewOrderId(data.orderId || generatePreviewOrderId());
+        setStep('success');
+        onNotify?.(`Preview order created for ${trimmed}`);
+        return;
+      }
+    } catch {
+      // Fallback cleanly to static/preview flow in local Vite dev
+    }
+
+    const fallbackUrl = getSafeExternalUrl(isIndia ? item.razorpayUrl || item.checkoutUrl : item.checkoutUrl);
+    if (fallbackUrl) {
+      setLaunchedUrl(fallbackUrl);
       setStep('opened');
-      window.open(targetUrl, '_blank', 'noopener,noreferrer');
-      onNotify?.(`Checkout opened — download will be emailed to ${trimmed}`);
+      window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
       return;
     }
 
-    setStep('verifying');
-    setTimeout(() => {
-      const orderId = generatePreviewOrderId();
-      setPreviewOrderId(orderId);
-      setStep('success');
-      onNotify?.(`Preview order ${orderId} created for ${trimmed}`);
-    }, 700);
+    const orderId = generatePreviewOrderId();
+    setPreviewOrderId(orderId);
+    setStep('success');
+    onNotify?.(`Preview order ${orderId} created for ${trimmed}`);
+  }
+
+  async function handleResend(e) {
+    e.preventDefault();
+    const trimmedEmail = email.trim();
+    const trimmedOrder = resendOrderId.trim();
+    if (!trimmedEmail || !trimmedOrder) {
+      setResendStatus('Enter both your delivery email and Order ID.');
+      return;
+    }
+
+    setResendBusy(true);
+    setResendStatus('');
+    try {
+      const res = await fetch('/api/orders/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: trimmedEmail, orderId: trimmedOrder }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        setResendStatus(data.message || `Download link re-sent to ${trimmedEmail}.`);
+      } else {
+        setResendStatus(data.error || 'Could not find a matching paid order.');
+      }
+    } catch {
+      setResendStatus('Resend API requires Cloudflare Pages + D1 deployment.');
+    } finally {
+      setResendBusy(false);
+    }
   }
 
   async function copyOrderId() {
@@ -155,7 +194,7 @@ export default function CheckoutModal({
           <div className="min-w-0">
             <div className="inline-flex items-center gap-1.5 font-mono-code text-[11px] text-muted">
               <ShieldCheck size={13} weight="fill" className="text-[var(--success)]" aria-hidden="true" />
-              <span>{isIndia ? 'Razorpay UPI & Card' : 'Stripe Global Checkout'}</span>
+              <span>{isIndia ? 'Razorpay UPI & Card' : 'Dodo Payments Global'}</span>
             </div>
             <h2 id="chk-modal-title" className="font-display font-bold text-sm sm:text-base text-primary mt-0.5">
               {item.title}
@@ -181,7 +220,7 @@ export default function CheckoutModal({
           </div>
         </div>
 
-        <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4">
+        <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 space-y-3">
           {step === 'pay' && (
             <form onSubmit={handlePay} noValidate className="space-y-3.5">
               <div>
@@ -206,7 +245,7 @@ export default function CheckoutModal({
                   </p>
                 ) : (
                   <p className="mt-1 text-[10px] text-muted">
-                    Direct download link and Order ID are sent to this email right after payment.
+                    Expiring private R2 link and Order ID are sent straight to this email right after payment.
                   </p>
                 )}
               </div>
@@ -242,19 +281,9 @@ export default function CheckoutModal({
               </div>
 
               <div className="surface-inset rounded-xl p-2.5 text-[11px] text-secondary leading-relaxed">
-                {externalCheckoutUrl ? (
-                  <span>
-                    Opens {isIndia ? 'Razorpay' : 'Stripe'} securely for{' '}
-                    <strong className="text-primary">{price.formatted}</strong>. After payment, your{' '}
-                    <strong className="text-primary">{item.archiveName}</strong> link arrives via email.
-                  </span>
-                ) : (
-                  <span>
-                    Preview mode: add <code className="font-mono-code">razorpayUrl</code> /{' '}
-                    <code className="font-mono-code">stripeUrl</code> and <code className="font-mono-code">r2Key</code> in{' '}
-                    <code className="font-mono-code">catalog.js</code> for live checkout and R2 email delivery.
-                  </span>
-                )}
+                Checkout routes automatically via{' '}
+                <strong className="text-primary">{isIndia ? 'Razorpay (India INR)' : 'Dodo Payments (Global)'}</strong>.
+                Verified webhooks email your private <strong className="text-primary">{item.archiveName}</strong> link automatically.
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-0.5">
@@ -269,14 +298,8 @@ export default function CheckoutModal({
                   type="submit"
                   className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                 >
-                  {externalCheckoutUrl ? (
-                    <>
-                      <span>Pay {price.formatted}</span>
-                      <ArrowSquareOut size={13} weight="bold" aria-hidden="true" />
-                    </>
-                  ) : (
-                    <span>Preview Order {price.formatted}</span>
-                  )}
+                  <span>Continue to Pay {price.formatted}</span>
+                  <ArrowSquareOut size={13} weight="bold" aria-hidden="true" />
                 </button>
               </div>
             </form>
@@ -324,9 +347,9 @@ export default function CheckoutModal({
             <div className="py-8 text-center space-y-2.5">
               <div className="w-8 h-8 mx-auto rounded-full border-2 border-[var(--accent)] border-t-transparent animate-spin" />
               <div className="font-display font-semibold text-sm text-primary">
-                Simulating email delivery...
+                Creating {isIndia ? 'Razorpay' : 'Dodo Payments'} session...
               </div>
-              <p className="text-[11px] text-muted">Preparing preview receipt for {email}</p>
+              <p className="text-[11px] text-muted">Validating item pricing for {email}</p>
             </div>
           )}
 
@@ -337,11 +360,12 @@ export default function CheckoutModal({
               </div>
               <div>
                 <h3 className="font-display font-bold text-base text-primary">
-                  Preview Order Ready
+                  Preview Session Ready
                 </h3>
                 <p className="text-[11px] text-secondary mt-0.5 leading-relaxed">
-                  With R2 + Resend keys configured, <strong className="text-primary">{item.archiveName}</strong> is emailed to{' '}
-                  <strong className="text-primary">{email}</strong> automatically after webhook confirmation.
+                  Add Razorpay / Dodo API keys + R2 bucket + Resend in Cloudflare Pages to charge{' '}
+                  <strong className="text-primary">{price.formatted}</strong> and email{' '}
+                  <strong className="text-primary">{email}</strong> automatically.
                 </p>
               </div>
 
@@ -375,6 +399,41 @@ export default function CheckoutModal({
               >
                 Done
               </button>
+            </div>
+          )}
+
+          {/* Compact Buyer Self-Serve Resend Toggle */}
+          {step === 'pay' && (
+            <div className="pt-2 border-t border-hairline">
+              <button
+                type="button"
+                onClick={() => setShowResend((prev) => !prev)}
+                className="text-[11px] font-medium text-accent hover:underline cursor-pointer"
+              >
+                {showResend ? 'Hide resend form' : 'Already purchased? Resend link to email'}
+              </button>
+
+              {showResend && (
+                <form onSubmit={handleResend} className="mt-2.5 space-y-2">
+                  <input
+                    type="text"
+                    value={resendOrderId}
+                    onChange={(e) => setResendOrderId(e.target.value)}
+                    placeholder="Order / Payment ID (e.g. pay_...)"
+                    className="field-input w-full h-8 px-2.5 rounded-lg font-mono-code text-[11px]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={resendBusy}
+                    className="w-full h-8 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-primary hover:text-accent border border-hairline text-[11px] font-semibold cursor-pointer"
+                  >
+                    {resendBusy ? 'Sending...' : 'Email Fresh Download Link'}
+                  </button>
+                  {resendStatus && (
+                    <p className="text-[11px] text-secondary leading-snug">{resendStatus}</p>
+                  )}
+                </form>
+              )}
             </div>
           )}
         </div>

@@ -1,18 +1,26 @@
 name = "opskitai"
 pages_build_output_dir = "dist"
-compatibility_date = "2026-12-21"
+compatibility_date = "2026-12-24"
 
 [vars]
 DOWNLOAD_TTL_HOURS = "72"
-EMAIL_FROM = "OpsKitAI <orders@opskitai.dev>"
+DODO_PAYMENTS_ENV = "test_mode"
+PUBLIC_SITE_URL = "https://opskitai.pages.dev"
+EMAIL_FROM = "OpsKitAI <contact.nikhilnegi@gmail.com>"
 SUPPORT_EMAIL = "contact.nikhilnegi@gmail.com"
 
-# Private Cloudflare R2 bucket for paid project .zip archives (uncomment after `npx wrangler r2 bucket create opskitai-projects`):
+# Private + public R2 bucket for archives & admin uploads (`npx wrangler r2 bucket create opskitai-projects`):
 # [[r2_buckets]]
 # binding = "PROJECTS_BUCKET"
 # bucket_name = "opskitai-projects"
 
-# Optional KV namespace for webhook idempotency & order receipt logs (uncomment after `npx wrangler kv namespace create ORDERS_KV`):
+# Cloudflare D1 database (`npx wrangler d1 create opskitai-db` -> run `npx wrangler d1 migrations apply opskitai-db --remote`):
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "opskitai-db"
+# database_id = "<YOUR_D1_DATABASE_ID>"
+
+# Optional KV namespace fallback for webhook dedupe (`npx wrangler kv namespace create ORDERS_KV`):
 # [[kv_namespaces]]
 # binding = "ORDERS_KV"
 # id = "<YOUR_KV_NAMESPACE_ID>"

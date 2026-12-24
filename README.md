@@ -1,54 +1,38 @@
-# OpsKitAI (`@opskitai`) Web Showcase & Resource Store
+# OpsKitAI (`@opskitai`) Storefront & Edge Delivery
 
-A studio-crafted creator storefront and portfolio built with **React + Vite + Tailwind CSS**, tuned for **Cloudflare Pages + R2 + Functions** deployment:
+React + Vite + Tailwind storefront deployed on **Cloudflare Pages + D1 + R2**, using **Razorpay (India INR)** + **Dodo Payments (Global MoR)** with an `/admin` workspace and email `.zip` delivery.
 
-- **Palette:** Soft Sand (`#F8F5F0`) & Burnt Terracotta (`#C2410C`)
-- **Typography:** `Space Grotesk` (headings), `DM Sans` (body), `Instrument Serif` (editorial hero accent), and `Fira Code` (folder trees & terminal commands)
-- **Dedicated Page per Item:** Every Paid Project, Free Project, Free Resource, and Setup Guide card has its own shareable detail page (`#/item/<id>`) with full overview, deliverables, complete folder tree, step-by-step setup playbook, FAQs, and related items.
-- **Auto-Location Currency (Edge + Locale):** Uses Cloudflare's edge `request.cf.country` (`functions/api/currency.js`) on Cloudflare Pages and falls back to browser timezone/locale detection locally, with a manual switcher in the header.
-- **Direct Free Downloads & Email Delivery for Paid Projects:** Free items download immediately on click. Paid items route INR visitors to Razorpay and international visitors to Stripe, and webhooks deliver an expiring signed R2 download link + Order ID straight to the buyer's email.
+## Architecture Overview
 
-## Adding Your Own Projects, Resources & Guides
+- **Public Storefront (`/` & `/item/<id>`):** Free Setup Guides (`public/guides/*.pdf`), 9:16 Showcase Reels (`public/reels/`), pre-rendered SEO pages, `sitemap.xml`, `llms.txt`, and edge currency detection (`GET /api/currency`).
+- **Private Fulfillment (`functions/api/` + `server/`):**
+  - `POST /api/checkout`: Server-authoritative Razorpay Payment Link (`INR`) or Dodo Payments Checkout Session (`USD`/`EUR`/`GBP`).
+  - `POST /api/webhooks/razorpay` & `POST /api/webhooks/dodo`: Cryptographic signature checks, price validation, D1 `orders` ledger, and Resend email delivery with expiring signed `/api/download?token=...` links.
+  - `GET /api/download`: Validates HMAC-SHA256 tokens and streams private `.zip` files from R2 (`PROJECTS_BUCKET`).
+  - `POST /api/orders/resend`: Buyer self-serve download link resend via Order ID + email.
+- **Admin Panel (`/admin`):** Manage D1 products & reels, upload private `.zip` or public `.pdf`/`.mp4` files straight to R2, inspect orders, 1-click resend buyer links, and ping IndexNow.
 
-Open [`src/data/catalog.js`](./src/data/catalog.js) and edit `SITE_CONFIG`, `REEL_HIGHLIGHTS`, or `CATALOG_ITEMS`.
+## Cloudflare Production Setup
 
-Each item in `CATALOG_ITEMS` supports:
-
-- `id`: URL slug used for `#/item/<id>`
-- `category`: `"Paid Project"` | `"Free Project"` | `"Free Resources"` | `"Setup Guides"`
-- `pricingType`: `"paid"` | `"free"` (`priceInr` and `priceUsd`)
-- `razorpayUrl`: Payment URL shown when visitor currency is `INR`
-- `stripeUrl`: Payment URL shown when visitor currency is `USD` / `EUR` / `GBP`
-- `checkoutUrl`: Single fallback payment URL
-- `downloadUrl`: Optional direct URL for free resources
-- `r2Key`: Private Cloudflare R2 object key (e.g., `"projects/smart-campus-kit.zip"`) for paid archives
-- `overview`, `deliverables`, `milestones`, `fileTree`, `guide`, `faqs`
-
-## Private R2 + Email Delivery Setup (Cloudflare Pages)
-
-1. Create a private R2 bucket and upload paid `.zip` files (never store paid `.zip` files inside `public/`):
+1. **Create D1 database & apply migration:**
    ```bash
-   npx wrangler r2 bucket create opskitai-projects
-   npx wrangler r2 object put opskitai-projects/projects/my-project.zip --file=./my-project.zip
+   npx wrangler d1 create opskitai-db
+   npx wrangler d1 migrations apply opskitai-db --remote
    ```
-2. Uncomment `[[r2_buckets]]` (and optionally `[[kv_namespaces]]` for webhook idempotency) in [`wrangler.toml`](./wrangler.toml), or bind `PROJECTS_BUCKET` / `ORDERS_KV` in Cloudflare Pages → **Settings → Bindings**.
-3. Add Pages secrets in Cloudflare Dashboard (or `npx wrangler pages secret put <NAME>`):
-   - `DOWNLOAD_SIGNING_SECRET` — long random string (`openssl rand -hex 32`)
-   - `RESEND_API_KEY` — Resend API key for transactional email delivery
-   - `RAZORPAY_WEBHOOK_SECRET` — webhook secret from Razorpay Dashboard → Webhooks (`POST /api/webhooks/razorpay`)
-   - `STRIPE_WEBHOOK_SECRET` — signing secret from Stripe Dashboard → Webhooks (`POST /api/webhooks/stripe`)
-4. Configure Payment Link redirect URL back to `https://<your-domain>/?payment=success` and pass `itemId` in Razorpay `notes` or Stripe `metadata` / `client_reference_id`.
+2. **Create R2 bucket (`opskitai-projects`)** and uncomment `[[d1_databases]]` / `[[r2_buckets]]` in [`wrangler.toml`](./wrangler.toml) (or bind `DB` and `PROJECTS_BUCKET` in Cloudflare Pages Settings).
+3. **Add Secrets (`npx wrangler pages secret put <NAME>`):**
+   - `DOWNLOAD_SIGNING_SECRET` — `openssl rand -hex 32`
+   - `ADMIN_PASSWORD` — strong password for `/admin`
+   - `BREVO_API_KEY` — Brevo API key (works with verified Gmail sender; optional fallback `RESEND_API_KEY`)
+   - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
+   - `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`
+4. **Seed D1 once:** Sign in at `/admin` and click **Seed D1**.
 
-## Local Development & Testing
+## Local Development & Verification
 
 ```bash
 npm install
 npm test
+npm run build
 npm run dev
-```
-
-## Deploy to Cloudflare Pages
-
-```bash
-npm run deploy:cf
 ```

@@ -151,13 +151,13 @@ function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef
   );
 }
 
-export default function ReelStrip({ onSelectHighlight, onOpenGuide }) {
+export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, onOpenGuide }) {
   const stageRef = useRef(null);
   const trackRef = useRef(null);
   const cardRefs = useRef([]);
   const didDragRef = useRef(false);
 
-  const items = [...REEL_HIGHLIGHTS, ...REEL_HIGHLIGHTS];
+  const items = [...reels, ...reels];
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -165,7 +165,7 @@ export default function ReelStrip({ onSelectHighlight, onOpenGuide }) {
     if (!stage || !track) return;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const baseCount = REEL_HIGHLIGHTS.length;
+    const baseCount = reels.length;
 
     let loopSpan = 0;
     let stageWidth = 0;
@@ -345,7 +345,7 @@ export default function ReelStrip({ onSelectHighlight, onOpenGuide }) {
       stage.removeEventListener('pointerenter', onPointerEnter);
       stage.removeEventListener('pointerleave', onPointerLeave);
     };
-  }, []);
+  }, [reels]);
 
   function handleSelect(item) {
     if (didDragRef.current) {

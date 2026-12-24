@@ -29,6 +29,7 @@ import { getSafeExternalUrl } from '../utils/url';
 
 export default function ItemDetailPage({
   item,
+  allItems = CATALOG_ITEMS,
   currencyCode,
   onBack,
   onSelectItem,
@@ -64,7 +65,7 @@ export default function ItemDetailPage({
   const safeDemoUrl = getSafeExternalUrl(item.demoUrl);
   const isPaid = item.pricingType === 'paid';
 
-  const relatedItems = CATALOG_ITEMS.filter((other) => other.id !== item.id)
+  const relatedItems = allItems.filter((other) => other.id !== item.id)
     .sort((a, b) => (a.category === item.category ? -1 : 1))
     .slice(0, 3);
 

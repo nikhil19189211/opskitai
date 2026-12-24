@@ -1,10 +1,10 @@
 /**
  * Cloudflare Pages Function: POST /api/webhooks/razorpay
  * Verifies Razorpay HMAC-SHA256 webhook signature (`X-Razorpay-Signature`),
- * builds an expiring R2 signed download link, and emails the buyer + Order ID.
+ * checks paid amount against server catalog, logs in D1, and emails R2 link.
  */
 
-import { CATALOG_ITEMS } from '../../../src/data/catalog.js';
+import { getPrivateProductById } from '../../../server/catalogStore.js';
 import {
   formatMajorCurrency,
   fulfillPaidOrder,
@@ -33,14 +33,16 @@ export function extractRazorpayOrder(eventPayload) {
     ''
   ).trim();
 
-  const amountMinor = payment?.amount ?? order?.amount_paid ?? paymentLink?.amount_paid ?? 0;
-  const currency = payment?.currency || order?.currency || paymentLink?.currency || 'INR';
+  const amountMinor = Number(payment?.amount ?? order?.amount_paid ?? paymentLink?.amount_paid ?? 0);
+  const currency = String(payment?.currency || order?.currency || paymentLink?.currency || 'INR').toUpperCase();
   const amountLabel = amountMinor > 0 ? formatMajorCurrency(amountMinor / 100, currency) : '';
 
   return {
     dedupeKey,
     orderId,
     email,
+    currency,
+    amountMinor,
     amountLabel,
     itemHints: {
       itemId: notes.itemId || notes.item_id || '',
@@ -63,8 +65,7 @@ export async function onRequestPost(context) {
     const signature = request.headers.get('X-Razorpay-Signature');
     const rawBody = await request.text();
 
-    const verified = await verifyRazorpaySignature(rawBody, signature, env.RAZORPAY_WEBHOOK_SECRET);
-    if (!verified) {
+    if (!(await verifyRazorpaySignature(rawBody, signature, env.RAZORPAY_WEBHOOK_SECRET))) {
       console.error(JSON.stringify({ message: 'invalid razorpay signature' }));
       return Response.json({ error: 'Invalid webhook signature.' }, { status: 401 });
     }
@@ -75,12 +76,23 @@ export async function onRequestPost(context) {
     }
 
     const extracted = extractRazorpayOrder(event);
+    const resolvedProduct = await getPrivateProductById(
+      env,
+      extracted.itemHints.itemId,
+      extracted.itemHints
+    );
+
     const result = await fulfillPaidOrder({
       env,
       provider: 'razorpay',
-      ...extracted,
+      dedupeKey: extracted.dedupeKey,
+      orderId: extracted.orderId,
+      email: extracted.email,
+      currency: extracted.currency,
+      amountMinor: extracted.amountMinor,
+      amountLabel: extracted.amountLabel,
+      resolvedProduct,
       requestOrigin: new URL(request.url).origin,
-      catalogItems: CATALOG_ITEMS,
     });
 
     if (!result.ok) {

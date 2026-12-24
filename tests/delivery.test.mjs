@@ -4,12 +4,17 @@ import {
   createSignedDownloadToken,
   verifySignedDownloadToken,
   verifyRazorpaySignature,
-  verifyStripeSignature,
+  verifyDodoWebhookSignature,
+  validatePaidAmount,
   fulfillPaidOrder,
+  resendOrderDownload,
+  createAdminSessionToken,
+  verifyAdminSessionToken,
   isSafeR2Key,
 } from '../server/delivery.js';
+import { stripPrivateFields } from '../server/catalogStore.js';
 import { extractRazorpayOrder } from '../functions/api/webhooks/razorpay.js';
-import { extractStripeOrder } from '../functions/api/webhooks/stripe.js';
+import { extractDodoOrder } from '../functions/api/webhooks/dodo.js';
 
 const encoder = new TextEncoder();
 
@@ -25,12 +30,38 @@ async function signHex(secret, message) {
   return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-test('rejects unsafe R2 keys', () => {
+async function signDodoBase64(rawBytes, message) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    rawBytes,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(message));
+  let bin = '';
+  for (const b of new Uint8Array(sig)) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+test('rejects unsafe R2 keys and strips private catalog fields', () => {
   assert.equal(isSafeR2Key('projects/campus-ai.zip'), true);
   assert.equal(isSafeR2Key('../secret.zip'), false);
   assert.equal(isSafeR2Key('/root/secret.zip'), false);
   assert.equal(isSafeR2Key('projects\\secret.zip'), false);
   assert.equal(isSafeR2Key(''), false);
+
+  const pub = stripPrivateFields({
+    id: 'paid-kit',
+    title: 'Paid Kit',
+    r2Key: 'projects/paid-kit.zip',
+    dodoProductId: 'pdt_123',
+    razorpayUrl: 'https://rzp.io/l/test',
+  });
+  assert.equal('r2Key' in pub, false);
+  assert.equal('dodoProductId' in pub, false);
+  assert.equal('razorpayUrl' in pub, false);
+  assert.equal(pub.title, 'Paid Kit');
 });
 
 test('signed download token validates, rejects tampering, and rejects expiry', async () => {
@@ -88,110 +119,199 @@ test('Razorpay HMAC-SHA256 webhook verification & payload extraction', async () 
   const extracted = extractRazorpayOrder(payload);
   assert.equal(extracted.orderId, 'pay_Rzp999');
   assert.equal(extracted.email, 'buyer@india.edu');
+  assert.equal(extracted.amountMinor, 49900);
   assert.equal(extracted.itemHints.itemId, 'college-rag-kit');
-  assert.match(extracted.amountLabel, /499/);
 });
 
-test('Stripe webhook verification checks timestamp window + v1 signature', async () => {
-  const secret = 'whsec_test_stripe';
+test('Dodo Payments Standard Webhooks whsec_ verification, replay protection & extraction', async () => {
+  const rawKeyBytes = encoder.encode('super-secret-dodo-32byte-key-test');
+  let keyBin = '';
+  for (const b of rawKeyBytes) keyBin += String.fromCharCode(b);
+  const webhookSecret = `whsec_${btoa(keyBin)}`;
+
   const nowSec = 1700000000;
+  const webhookId = 'msg_2abc123';
   const event = {
-    type: 'checkout.session.completed',
+    type: 'payment.succeeded',
     data: {
-      object: {
-        id: 'cs_test_001',
-        payment_intent: 'pi_test_001',
-        payment_status: 'paid',
-        amount_total: 1500,
-        currency: 'usd',
-        client_reference_id: 'college-rag-kit',
-        customer_details: { email: 'intl@uni.edu' },
-        metadata: {},
-      },
+      payment_id: 'pay_dodo_001',
+      total_amount: 1500,
+      currency: 'USD',
+      customer: { email: 'intl@uni.edu' },
+      product_cart: [{ product_id: 'pdt_rag_01', quantity: 1 }],
+      metadata: { itemId: 'college-rag-kit' },
     },
   };
   const rawBody = JSON.stringify(event);
-  const v1 = await signHex(secret, `${nowSec}.${rawBody}`);
-  const header = `t=${nowSec},v1=${v1}`;
+  const sigB64 = await signDodoBase64(rawKeyBytes, `${webhookId}.${nowSec}.${rawBody}`);
+  const headers = {
+    'webhook-id': webhookId,
+    'webhook-timestamp': String(nowSec),
+    'webhook-signature': `v1,${sigB64}`,
+  };
 
-  assert.equal(await verifyStripeSignature(rawBody, header, secret, { nowSec: nowSec + 20 }), true);
-  assert.equal(await verifyStripeSignature(rawBody, header, secret, { nowSec: nowSec + 400 }), false);
+  assert.equal(await verifyDodoWebhookSignature(rawBody, headers, webhookSecret, { nowSec: nowSec + 30 }), true);
+  assert.equal(await verifyDodoWebhookSignature(rawBody, headers, webhookSecret, { nowSec: nowSec + 400 }), false);
   assert.equal(
-    await verifyStripeSignature(rawBody, `t=${nowSec},v1=wrong`, secret, { nowSec }),
+    await verifyDodoWebhookSignature(
+      rawBody,
+      { ...headers, 'webhook-signature': 'v1,tampered==' },
+      webhookSecret,
+      { nowSec }
+    ),
     false
   );
 
-  const extracted = extractStripeOrder(event);
-  assert.equal(extracted.orderId, 'pi_test_001');
+  const extracted = extractDodoOrder(event);
+  assert.equal(extracted.orderId, 'pay_dodo_001');
   assert.equal(extracted.email, 'intl@uni.edu');
-  assert.equal(extracted.itemHints.itemId, 'college-rag-kit');
+  assert.equal(extracted.dodoProductId, 'pdt_rag_01');
+  assert.equal(extracted.amountMinor, 1500);
 });
 
-test('fulfillPaidOrder deduplicates via KV and sends Resend delivery email with signed download link', async () => {
-  const store = new Map();
+test('authoritative price check blocks underpayment and D1 fulfillPaidOrder + resend work end to end', async () => {
+  const product = {
+    id: 'college-rag-kit',
+    title: 'College RAG Chatbot Kit',
+    pricingType: 'paid',
+    priceInr: 499,
+    priceUsd: 15,
+    archiveName: 'college-rag-kit.zip',
+    r2Key: 'projects/college-rag-kit.zip',
+  };
+
+  assert.equal(validatePaidAmount({ paidMinor: 100, currency: 'USD', product }), false);
+  assert.equal(validatePaidAmount({ paidMinor: 1500, currency: 'USD', product }), true);
+  assert.equal(validatePaidAmount({ paidMinor: 49900, currency: 'INR', product }), true);
+
+  // Minimal mock D1 database for orders table
+  const ordersRows = [];
+  const mockDb = {
+    prepare(sql) {
+      let args = [];
+      return {
+        bind(...vals) {
+          args = vals;
+          return this;
+        },
+        async first() {
+          if (sql.includes('WHERE dedupe_key')) {
+            return ordersRows.find((r) => r.dedupe_key === args[0]) || null;
+          }
+          if (sql.includes('WHERE order_id = ?1 AND lower(email)')) {
+            return ordersRows.find((r) => r.order_id === args[0] && r.email === args[1]) || null;
+          }
+          return null;
+        },
+        async run() {
+          if (sql.startsWith('INSERT INTO orders')) {
+            const existing = ordersRows.find((r) => r.dedupe_key === args[0]);
+            if (existing) {
+              existing.email_sent = 1;
+              existing.last_sent_at = args[10];
+            } else {
+              ordersRows.push({
+                id: ordersRows.length + 1,
+                dedupe_key: args[0],
+                order_id: args[1],
+                provider: args[2],
+                item_id: args[3],
+                item_title: args[4],
+                r2_key: args[5],
+                email: args[6],
+                currency: args[7],
+                amount_minor: args[8],
+                amount_label: args[9],
+                email_sent: 1,
+                resend_count: 0,
+                last_sent_at: args[10],
+              });
+            }
+          } else if (sql.startsWith('UPDATE orders SET resend_count')) {
+            const row = ordersRows.find((r) => r.id === args[1]);
+            if (row) {
+              row.resend_count += 1;
+              row.last_sent_at = args[0];
+            }
+          }
+          return { success: true };
+        },
+      };
+    },
+  };
+
   const sentEmails = [];
-
   const env = {
+    DB: mockDb,
     DOWNLOAD_SIGNING_SECRET: 'signing-secret-test',
-    RESEND_API_KEY: 're_test_key',
-    EMAIL_FROM: 'OpsKitAI <orders@opskitai.dev>',
-    DOWNLOAD_TTL_HOURS: '48',
-    ORDERS_KV: {
-      get: async (k) => store.get(k) ?? null,
-      put: async (k, v) => {
-        store.set(k, v);
-      },
-    },
+    BREVO_API_KEY: 'xkeysib-test-key',
+    EMAIL_FROM: 'OpsKitAI <contact.nikhilnegi@gmail.com>',
+    DOWNLOAD_TTL_HOURS: '72',
   };
-
+  const sentHeaders = [];
   const mockFetch = async (_url, init) => {
+    sentHeaders.push(init.headers);
     sentEmails.push(JSON.parse(init.body));
-    return new Response(JSON.stringify({ id: 'email_123' }), { status: 200 });
+    return new Response(JSON.stringify({ messageId: 'brevo_123' }), { status: 201 });
   };
-
-  const catalog = [
-    {
-      id: 'college-rag-kit',
-      title: 'College RAG Chatbot Kit',
-      archiveName: 'college-rag-kit.zip',
-      r2Key: 'projects/college-rag-kit.zip',
-    },
-  ];
 
   const first = await fulfillPaidOrder({
     env,
-    provider: 'stripe',
-    dedupeKey: 'cs_1',
-    orderId: 'pi_1',
-    email: 'buyer@example.com',
+    provider: 'dodo',
+    dedupeKey: 'pay_dodo_1',
+    orderId: 'pay_dodo_1',
+    email: 'Buyer@Example.com',
+    currency: 'USD',
+    amountMinor: 1500,
     amountLabel: '$15',
-    itemHints: { itemId: 'college-rag-kit' },
+    resolvedProduct: product,
     requestOrigin: 'https://opskitai.pages.dev',
-    catalogItems: catalog,
     fetchImpl: mockFetch,
   });
 
   assert.equal(first.ok, true);
   assert.equal(first.duplicate, false);
   assert.equal(sentEmails.length, 1);
-  assert.equal(sentEmails[0].to[0], 'buyer@example.com');
-  assert.match(sentEmails[0].subject, /pi_1/);
-  assert.match(sentEmails[0].text, /https:\/\/opskitai\.pages\.dev\/api\/download\?token=/);
+  assert.equal(sentHeaders[0]['api-key'], 'xkeysib-test-key');
+  assert.equal(sentEmails[0].sender.email, 'contact.nikhilnegi@gmail.com');
+  assert.equal(sentEmails[0].to[0].email, 'buyer@example.com');
+  assert.match(sentEmails[0].textContent, /https:\/\/opskitai\.pages\.dev\/api\/download\?token=/);
+  assert.equal(ordersRows[0].email, 'buyer@example.com');
 
-  const second = await fulfillPaidOrder({
+  const duplicate = await fulfillPaidOrder({
     env,
-    provider: 'stripe',
-    dedupeKey: 'cs_1',
-    orderId: 'pi_1',
+    provider: 'dodo',
+    dedupeKey: 'pay_dodo_1',
+    orderId: 'pay_dodo_1',
     email: 'buyer@example.com',
+    currency: 'USD',
+    amountMinor: 1500,
     amountLabel: '$15',
-    itemHints: { itemId: 'college-rag-kit' },
+    resolvedProduct: product,
     requestOrigin: 'https://opskitai.pages.dev',
-    catalogItems: catalog,
     fetchImpl: mockFetch,
   });
-
-  assert.equal(second.ok, true);
-  assert.equal(second.duplicate, true);
+  assert.equal(duplicate.ok, true);
+  assert.equal(duplicate.duplicate, true);
   assert.equal(sentEmails.length, 1);
+
+  const resent = await resendOrderDownload({
+    env,
+    orderId: 'pay_dodo_1',
+    email: 'buyer@example.com',
+    requestOrigin: 'https://opskitai.pages.dev',
+    requireEmailMatch: true,
+    fetchImpl: mockFetch,
+  });
+  assert.equal(resent.ok, true);
+  assert.equal(sentEmails.length, 2);
+  assert.equal(ordersRows[0].resend_count, 1);
+});
+
+test('admin session token signs & verifies cleanly', async () => {
+  const secret = 'admin-signing-secret';
+  const token = await createAdminSessionToken(secret, { nowSec: 1700000000, ttlHours: 12 });
+  assert.equal(await verifyAdminSessionToken(token, secret, 1700000100), true);
+  assert.equal(await verifyAdminSessionToken(token, secret, 1700000000 + 13 * 3600), false);
+  assert.equal(await verifyAdminSessionToken(`${token}tamper`, secret, 1700000100), false);
 });

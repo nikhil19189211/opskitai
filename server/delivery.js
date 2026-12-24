@@ -1,32 +1,39 @@
 /**
  * Shared Cloudflare Pages / Web Crypto helpers for:
- *   - Payment webhook HMAC-SHA256 verification (Razorpay & Stripe)
+ *   - Razorpay HMAC-SHA256 webhook verification
+ *   - Dodo Payments (Standard Webhooks: `whsec_` base64 + `v1,<base64>`) verification
  *   - Expiring signed R2 download tokens
- *   - Resend transactional delivery emails with Order ID + download URL
- *
- * Uses only standard Web APIs (Web Crypto, Fetch, TextEncoder) so it runs in
- * Cloudflare Pages Functions and Node.js test runners with zero dependencies.
+ *   - Admin signed HttpOnly cookie + Cloudflare Access verification
+ *   - Resend transactional delivery emails + D1/KV order persistence & resend
  */
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
-function toBase64Url(bytes) {
+function toBase64(bytes) {
   let binary = '';
   for (let i = 0; i < bytes.length; i += 1) {
     binary += String.fromCharCode(bytes[i]);
   }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  return btoa(binary);
 }
 
-function fromBase64Url(str) {
-  const padded = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
-  const binary = atob(padded);
+function toBase64Url(bytes) {
+  return toBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function fromBase64(str) {
+  const binary = atob(str);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) {
     bytes[i] = binary.charCodeAt(i);
   }
   return bytes;
+}
+
+function fromBase64Url(str) {
+  const padded = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
+  return fromBase64(padded);
 }
 
 function toHex(buffer) {
@@ -58,10 +65,6 @@ export function sanitizeFilename(filename, fallback = 'opskitai-project.zip') {
   return clean || fallback;
 }
 
-/**
- * Constant-time equality check over SHA-256 digests so mismatched lengths
- * cannot leak information through timing differences.
- */
 export async function constantTimeEqual(a, b) {
   const [hashA, hashB] = await Promise.all([
     crypto.subtle.digest('SHA-256', textEncoder.encode(String(a ?? ''))),
@@ -79,15 +82,19 @@ export async function constantTimeEqual(a, b) {
   return diff === 0;
 }
 
-async function hmacSha256(secret, message) {
+async function hmacSha256Raw(keyBytes, message) {
   const key = await crypto.subtle.importKey(
     'raw',
-    textEncoder.encode(secret),
+    keyBytes,
     { name: 'HMAC', hash: 'SHA-256' },
     false,
     ['sign']
   );
   return crypto.subtle.sign('HMAC', key, textEncoder.encode(message));
+}
+
+async function hmacSha256(secret, message) {
+  return hmacSha256Raw(textEncoder.encode(secret), message);
 }
 
 export async function verifyRazorpaySignature(rawBody, signatureHeader, secret) {
@@ -96,34 +103,54 @@ export async function verifyRazorpaySignature(rawBody, signatureHeader, secret) 
   return constantTimeEqual(computed, signatureHeader.trim().toLowerCase());
 }
 
-export async function verifyStripeSignature(
+/**
+ * Verifies Dodo Payments Standard Webhooks signatures:
+ *   Signed content = "{webhook-id}.{webhook-timestamp}.{rawBody}"
+ *   Key = base64-decoded secret after stripping optional "whsec_" prefix
+ *   Header = space-separated "v1,<base64>" entries
+ */
+export async function verifyDodoWebhookSignature(
   rawBody,
-  signatureHeader,
+  headers,
   secret,
   { nowSec = Math.floor(Date.now() / 1000), toleranceSec = 300 } = {}
 ) {
-  if (!rawBody || !signatureHeader || !secret) return false;
+  if (!rawBody || !headers || !secret) return false;
 
-  const parts = signatureHeader.split(',').map((part) => part.trim());
-  let timestampStr = '';
-  const signatures = [];
+  const webhookId = headers['webhook-id'] || headers['Webhook-Id'] || '';
+  const webhookTimestamp = headers['webhook-timestamp'] || headers['Webhook-Timestamp'] || '';
+  const webhookSignature = headers['webhook-signature'] || headers['Webhook-Signature'] || '';
 
-  for (const part of parts) {
-    const eqIndex = part.indexOf('=');
-    if (eqIndex <= 0) continue;
-    const key = part.slice(0, eqIndex).trim();
-    const val = part.slice(eqIndex + 1).trim();
-    if (key === 't') timestampStr = val;
-    if (key === 'v1' && val) signatures.push(val.toLowerCase());
+  if (!webhookId || !webhookTimestamp || !webhookSignature) return false;
+
+  const tsNum = Number(webhookTimestamp);
+  if (!Number.isFinite(tsNum) || Math.abs(nowSec - tsNum) > toleranceSec) {
+    return false;
   }
 
-  const timestamp = Number(timestampStr);
-  if (!Number.isFinite(timestamp) || signatures.length === 0) return false;
-  if (Math.abs(nowSec - timestamp) > toleranceSec) return false;
+  let keyBytes;
+  try {
+    const cleanSecret = secret.startsWith('whsec_') ? secret.slice(6) : secret;
+    keyBytes = secret.startsWith('whsec_') ? fromBase64(cleanSecret) : textEncoder.encode(cleanSecret);
+  } catch {
+    return false;
+  }
 
-  const expected = toHex(await hmacSha256(secret, `${timestampStr}.${rawBody}`));
-  for (const candidate of signatures) {
-    if (await constantTimeEqual(expected, candidate)) {
+  const expectedB64 = toBase64(
+    new Uint8Array(await hmacSha256Raw(keyBytes, `${webhookId}.${webhookTimestamp}.${rawBody}`))
+  );
+
+  const candidates = String(webhookSignature)
+    .split(/\s+/)
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+
+  for (const candidate of candidates) {
+    const commaIdx = candidate.indexOf(',');
+    if (commaIdx <= 0) continue;
+    const version = candidate.slice(0, commaIdx);
+    const sigValue = candidate.slice(commaIdx + 1);
+    if (version === 'v1' && (await constantTimeEqual(expectedB64, sigValue))) {
       return true;
     }
   }
@@ -200,24 +227,15 @@ export async function verifySignedDownloadToken(
   return { valid: true, payload };
 }
 
-export function resolveCatalogItem(hints = {}, catalogItems = []) {
-  const itemId = String(hints.itemId || '').trim();
-  const matched = itemId ? catalogItems.find((item) => item.id === itemId) : null;
-
-  const r2Key = String(matched?.r2Key || hints.r2Key || '').trim();
-  if (!isSafeR2Key(r2Key)) {
-    return null;
-  }
-
-  return {
-    id: matched?.id || itemId || 'opskitai-project',
-    title: matched?.title || String(hints.title || 'OpsKitAI Project Archive').trim(),
-    archiveName: sanitizeFilename(
-      matched?.archiveName || hints.archiveName || r2Key.split('/').pop(),
-      'opskitai-project.zip'
-    ),
-    r2Key,
-  };
+export function validatePaidAmount({ paidMinor, currency, product }) {
+  if (!product || product.pricingType !== 'paid') return true;
+  const code = String(currency || 'INR').toUpperCase();
+  const expectedMajor = code === 'INR' ? Number(product.priceInr || 0) : Number(product.priceUsd || 0);
+  if (!expectedMajor || expectedMajor <= 0) return true;
+  const expectedMinor = Math.round(expectedMajor * 100);
+  // Allow slight FX variance for EUR/GBP checkouts, strict floor for INR/USD
+  const floorMinor = code === 'INR' || code === 'USD' ? expectedMinor : Math.round(expectedMinor * 0.7);
+  return Number(paidMinor || 0) >= floorMinor;
 }
 
 export function formatMajorCurrency(amountMajor, currency = 'INR') {
@@ -234,6 +252,19 @@ export function formatMajorCurrency(amountMajor, currency = 'INR') {
   }
 }
 
+export function parseEmailSender(rawFrom, fallbackEmail = '') {
+  const raw = String(rawFrom || fallbackEmail || '').trim();
+  if (!raw) return null;
+  const match = raw.match(/^(.*?)\s*<([^<>]+)>$/);
+  if (match) {
+    return {
+      name: match[1].trim() || 'OpsKitAI',
+      email: match[2].trim(),
+    };
+  }
+  return { name: 'OpsKitAI', email: raw };
+}
+
 export async function sendDeliveryEmail({
   env,
   toEmail,
@@ -246,14 +277,12 @@ export async function sendDeliveryEmail({
   expiresHours,
   fetchImpl = fetch,
 }) {
-  if (!env?.RESEND_API_KEY) {
-    throw new Error('Missing RESEND_API_KEY secret');
-  }
-  if (!env?.EMAIL_FROM) {
-    throw new Error('Missing EMAIL_FROM configuration');
+  const sender = parseEmailSender(env?.EMAIL_FROM, env?.SUPPORT_EMAIL);
+  if (!sender?.email) {
+    throw new Error('Missing EMAIL_FROM or SUPPORT_EMAIL sender address');
   }
 
-  const supportHandle = env.SUPPORT_EMAIL || '@opskitai';
+  const supportHandle = env?.SUPPORT_EMAIL || '@opskitai';
   const subject = `Your OpsKitAI Download: ${itemTitle} (${orderId})`;
 
   const textBody = [
@@ -267,7 +296,7 @@ export async function sendDeliveryEmail({
     `Direct Download Link (valid for ${expiresHours} hours):`,
     downloadUrl,
     ``,
-    `Need a fresh link later? Reply to this email or DM ${supportHandle} with your Order ID (${orderId}).`,
+    `Link expired? Visit ${env?.PUBLIC_SITE_URL || ''}/ and use your Order ID (${orderId}) + email, or contact ${supportHandle}.`,
   ].join('\n');
 
   const htmlBody = `
@@ -296,28 +325,59 @@ export async function sendDeliveryEmail({
     </div>
   `.trim();
 
-  const res = await fetchImpl('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: env.EMAIL_FROM,
-      to: [toEmail],
-      ...(env.SUPPORT_EMAIL ? { reply_to: env.SUPPORT_EMAIL } : {}),
-      subject,
-      text: textBody,
-      html: htmlBody,
-    }),
-  });
+  // Prefer Brevo (works with a verified Gmail sender without a custom domain)
+  if (env?.BREVO_API_KEY) {
+    const res = await fetchImpl('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': env.BREVO_API_KEY,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        sender,
+        to: [{ email: toEmail }],
+        ...(env.SUPPORT_EMAIL ? { replyTo: { email: env.SUPPORT_EMAIL } } : {}),
+        subject,
+        htmlContent: htmlBody,
+        textContent: textBody,
+      }),
+    });
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Resend API error (${res.status}): ${errText}`);
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Brevo API error (${res.status}): ${errText}`);
+    }
+    return res.json();
   }
 
-  return res.json();
+  // Fallback to Resend if configured with a verified custom domain
+  if (env?.RESEND_API_KEY) {
+    const fromHeader = env.EMAIL_FROM || `${sender.name} <${sender.email}>`;
+    const res = await fetchImpl('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: fromHeader,
+        to: [toEmail],
+        ...(env.SUPPORT_EMAIL ? { reply_to: env.SUPPORT_EMAIL } : {}),
+        subject,
+        text: textBody,
+        html: htmlBody,
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Resend API error (${res.status}): ${errText}`);
+    }
+    return res.json();
+  }
+
+  throw new Error('Missing BREVO_API_KEY or RESEND_API_KEY secret');
 }
 
 export async function fulfillPaidOrder({
@@ -326,24 +386,39 @@ export async function fulfillPaidOrder({
   dedupeKey,
   orderId,
   email,
-  amountLabel,
-  itemHints,
+  currency = 'INR',
+  amountMinor = 0,
+  amountLabel = '',
+  resolvedProduct,
   requestOrigin,
-  catalogItems,
   fetchImpl = fetch,
 }) {
-  if (!email) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  if (!normalizedEmail) {
     return { ok: false, status: 400, reason: 'missing_buyer_email' };
   }
 
-  const resolvedItem = resolveCatalogItem(itemHints, catalogItems);
-  if (!resolvedItem) {
+  if (!resolvedProduct || !isSafeR2Key(resolvedProduct.r2Key)) {
     return { ok: false, status: 400, reason: 'missing_or_invalid_r2_key' };
   }
 
-  const kvKey = `order:${provider}:${dedupeKey}`;
-  if (env?.ORDERS_KV) {
-    const alreadySent = await env.ORDERS_KV.get(kvKey);
+  if (!validatePaidAmount({ paidMinor: amountMinor, currency, product: resolvedProduct })) {
+    return { ok: false, status: 400, reason: 'underpaid_amount' };
+  }
+
+  const fullDedupeKey = `${provider}:${dedupeKey}`;
+
+  if (env?.DB) {
+    const existing = await env.DB.prepare(
+      'SELECT order_id, email_sent FROM orders WHERE dedupe_key = ?1 LIMIT 1'
+    )
+      .bind(fullDedupeKey)
+      .first();
+    if (existing?.email_sent === 1) {
+      return { ok: true, duplicate: true, orderId: existing.order_id };
+    }
+  } else if (env?.ORDERS_KV) {
+    const alreadySent = await env.ORDERS_KV.get(`order:${fullDedupeKey}`);
     if (alreadySent) {
       return { ok: true, duplicate: true, orderId };
     }
@@ -352,11 +427,11 @@ export async function fulfillPaidOrder({
   const ttlHours = Math.max(1, Number(env?.DOWNLOAD_TTL_HOURS) || 72);
   const token = await createSignedDownloadToken(
     {
-      itemId: resolvedItem.id,
-      r2Key: resolvedItem.r2Key,
-      archiveName: resolvedItem.archiveName,
+      itemId: resolvedProduct.id,
+      r2Key: resolvedProduct.r2Key,
+      archiveName: resolvedProduct.archiveName,
       orderId,
-      email,
+      email: normalizedEmail,
       ttlHours,
     },
     env?.DOWNLOAD_SIGNING_SECRET
@@ -364,12 +439,13 @@ export async function fulfillPaidOrder({
 
   const baseOrigin = (env?.PUBLIC_SITE_URL || requestOrigin || '').replace(/\/+$/g, '');
   const downloadUrl = `${baseOrigin}/api/download?token=${encodeURIComponent(token)}`;
+  const nowIso = new Date().toISOString();
 
   await sendDeliveryEmail({
     env,
-    toEmail: email,
-    itemTitle: resolvedItem.title,
-    archiveName: resolvedItem.archiveName,
+    toEmail: normalizedEmail,
+    itemTitle: resolvedProduct.title,
+    archiveName: resolvedProduct.archiveName,
     orderId,
     amountLabel,
     provider,
@@ -378,20 +454,200 @@ export async function fulfillPaidOrder({
     fetchImpl,
   });
 
+  if (env?.DB) {
+    await env.DB.prepare(
+      `INSERT INTO orders (
+        dedupe_key, order_id, provider, item_id, item_title, r2_key, email,
+        currency, amount_minor, amount_label, status, email_sent, resend_count, last_sent_at, created_at
+      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'paid', 1, 0, ?11, ?11)
+      ON CONFLICT(dedupe_key) DO UPDATE SET email_sent = 1, last_sent_at = ?11`
+    )
+      .bind(
+        fullDedupeKey,
+        orderId,
+        provider,
+        resolvedProduct.id,
+        resolvedProduct.title,
+        resolvedProduct.r2Key,
+        normalizedEmail,
+        String(currency || 'INR').toUpperCase(),
+        Number(amountMinor) || 0,
+        amountLabel,
+        nowIso
+      )
+      .run();
+  }
+
   if (env?.ORDERS_KV) {
     await env.ORDERS_KV.put(
-      kvKey,
+      `order:${fullDedupeKey}`,
       JSON.stringify({
         orderId,
         provider,
-        itemId: resolvedItem.id,
-        r2Key: resolvedItem.r2Key,
-        email,
+        itemId: resolvedProduct.id,
+        r2Key: resolvedProduct.r2Key,
+        email: normalizedEmail,
         amountLabel,
-        sentAt: new Date().toISOString(),
+        sentAt: nowIso,
       })
     );
   }
 
-  return { ok: true, duplicate: false, orderId, email, r2Key: resolvedItem.r2Key };
+  return { ok: true, duplicate: false, orderId, email: normalizedEmail, r2Key: resolvedProduct.r2Key };
+}
+
+export async function resendOrderDownload({
+  env,
+  orderId,
+  email,
+  requestOrigin,
+  requireEmailMatch = true,
+  fetchImpl = fetch,
+}) {
+  if (!env?.DB) {
+    return { ok: false, status: 503, reason: 'orders_db_not_bound' };
+  }
+
+  const cleanOrderId = String(orderId || '').trim();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanOrderId || (requireEmailMatch && !cleanEmail)) {
+    return { ok: false, status: 400, reason: 'missing_order_or_email' };
+  }
+
+  const order = requireEmailMatch
+    ? await env.DB.prepare(
+        'SELECT * FROM orders WHERE order_id = ?1 AND lower(email) = ?2 LIMIT 1'
+      )
+        .bind(cleanOrderId, cleanEmail)
+        .first()
+    : await env.DB.prepare('SELECT * FROM orders WHERE order_id = ?1 LIMIT 1')
+        .bind(cleanOrderId)
+        .first();
+
+  if (!order) {
+    return { ok: false, status: 404, reason: 'order_not_found' };
+  }
+
+  const archiveName = sanitizeFilename(order.r2_key?.split('/').pop(), 'opskitai-project.zip');
+  const ttlHours = Math.max(1, Number(env?.DOWNLOAD_TTL_HOURS) || 72);
+  const token = await createSignedDownloadToken(
+    {
+      itemId: order.item_id,
+      r2Key: order.r2_key,
+      archiveName,
+      orderId: order.order_id,
+      email: order.email,
+      ttlHours,
+    },
+    env?.DOWNLOAD_SIGNING_SECRET
+  );
+
+  const baseOrigin = (env?.PUBLIC_SITE_URL || requestOrigin || '').replace(/\/+$/g, '');
+  const downloadUrl = `${baseOrigin}/api/download?token=${encodeURIComponent(token)}`;
+  const nowIso = new Date().toISOString();
+
+  await sendDeliveryEmail({
+    env,
+    toEmail: order.email,
+    itemTitle: order.item_title,
+    archiveName,
+    orderId: order.order_id,
+    amountLabel: order.amount_label,
+    provider: order.provider,
+    downloadUrl,
+    expiresHours: ttlHours,
+    fetchImpl,
+  });
+
+  await env.DB.prepare(
+    'UPDATE orders SET resend_count = resend_count + 1, last_sent_at = ?1, email_sent = 1 WHERE id = ?2'
+  )
+    .bind(nowIso, order.id)
+    .run();
+
+  return { ok: true, orderId: order.order_id, email: order.email };
+}
+
+/* ============================================================================
+ * Admin Cookie Auth + Cloudflare Access Support
+ * ============================================================================ */
+
+const ADMIN_COOKIE_NAME = 'opskitai_admin';
+
+export function getAdminSigningSecret(env) {
+  return env?.ADMIN_SECRET || env?.DOWNLOAD_SIGNING_SECRET || '';
+}
+
+export async function createAdminSessionToken(secret, { ttlHours = 12, nowSec = Math.floor(Date.now() / 1000) } = {}) {
+  if (!secret) throw new Error('Missing ADMIN_SECRET or DOWNLOAD_SIGNING_SECRET');
+  const payload = {
+    role: 'admin',
+    exp: Math.floor(nowSec) + Math.round(ttlHours * 3600),
+  };
+  const payloadB64 = toBase64Url(textEncoder.encode(JSON.stringify(payload)));
+  const sigB64 = toBase64Url(new Uint8Array(await hmacSha256(secret, payloadB64)));
+  return `${payloadB64}.${sigB64}`;
+}
+
+export async function verifyAdminSessionToken(token, secret, nowSec = Math.floor(Date.now() / 1000)) {
+  if (!token || !secret) return false;
+  const dot = token.indexOf('.');
+  if (dot <= 0) return false;
+  const payloadB64 = token.slice(0, dot);
+  const sigB64 = token.slice(dot + 1);
+  const expectedSigB64 = toBase64Url(new Uint8Array(await hmacSha256(secret, payloadB64)));
+  if (!(await constantTimeEqual(expectedSigB64, sigB64))) return false;
+  try {
+    const payload = JSON.parse(textDecoder.decode(fromBase64Url(payloadB64)));
+    return payload?.role === 'admin' && typeof payload.exp === 'number' && payload.exp > nowSec;
+  } catch {
+    return false;
+  }
+}
+
+function readCookie(cookieHeader, name) {
+  if (!cookieHeader) return '';
+  const pairs = cookieHeader.split(';');
+  for (const pair of pairs) {
+    const idx = pair.indexOf('=');
+    if (idx <= 0) continue;
+    const k = pair.slice(0, idx).trim();
+    if (k === name) return decodeURIComponent(pair.slice(idx + 1).trim());
+  }
+  return '';
+}
+
+export function buildAdminCookieHeader(token, maxAgeSec = 43200, isHttps = true) {
+  const parts = [
+    `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Strict',
+    `Max-Age=${maxAgeSec}`,
+  ];
+  if (isHttps) parts.push('Secure');
+  return parts.join('; ');
+}
+
+export async function verifyAdminRequest(request, env) {
+  const cfEmail = request.headers.get('Cf-Access-Authenticated-User-Email');
+  if (cfEmail) {
+    const allowList = String(env?.ADMIN_ALLOWED_EMAILS || '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    if (allowList.length === 0 || allowList.includes(cfEmail.toLowerCase())) {
+      return { ok: true, actor: cfEmail };
+    }
+  }
+
+  const secret = getAdminSigningSecret(env);
+  if (!secret) return { ok: false, reason: 'admin_secret_missing' };
+
+  const cookieToken = readCookie(request.headers.get('Cookie') || '', ADMIN_COOKIE_NAME);
+  if (cookieToken && (await verifyAdminSessionToken(cookieToken, secret))) {
+    return { ok: true, actor: 'admin' };
+  }
+
+  return { ok: false, reason: 'unauthorized' };
 }
