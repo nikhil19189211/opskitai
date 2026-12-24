@@ -12,7 +12,7 @@ import {
   verifyAdminSessionToken,
   isSafeR2Key,
 } from '../server/delivery.js';
-import { stripPrivateFields } from '../server/catalogStore.js';
+import { stripPrivateFields, upsertProductInDb } from '../server/catalogStore.js';
 import { extractRazorpayOrder } from '../functions/api/webhooks/razorpay.js';
 import { extractDodoOrder } from '../functions/api/webhooks/dodo.js';
 
@@ -314,4 +314,54 @@ test('admin session token signs & verifies cleanly', async () => {
   assert.equal(await verifyAdminSessionToken(token, secret, 1700000100), true);
   assert.equal(await verifyAdminSessionToken(token, secret, 1700000000 + 13 * 3600), false);
   assert.equal(await verifyAdminSessionToken(`${token}tamper`, secret, 1700000100), false);
+});
+
+test('upsertProductInDb blocks assigning the same PDF to a second product/section', async () => {
+  const rows = [
+    { id: 'item-a', title: 'Item A', category: 'Guide', download_url: '/guides/shared.pdf' },
+  ];
+  const mockDb = {
+    async batch() {
+      return [];
+    },
+    prepare(sql) {
+      let args = [];
+      return {
+        bind(...vals) {
+          args = vals;
+          return this;
+        },
+        async first() {
+          if (sql.includes('WHERE download_url = ?1 AND id != ?2')) {
+            return rows.find((r) => r.download_url === args[0] && r.id !== args[1]) || null;
+          }
+          return null;
+        },
+        async run() {
+          rows.push({
+            id: args[0],
+            title: args[1],
+            category: args[2],
+            download_url: args[24],
+          });
+          return { success: true };
+        },
+      };
+    },
+  };
+
+  await assert.rejects(
+    upsertProductInDb(
+      { DB: mockDb },
+      { id: 'item-b', title: 'Item B', category: 'Prompt', downloadUrl: '/guides/shared.pdf' }
+    ),
+    (err) => err.status === 409 && /One PDF can only be in one section/.test(err.message)
+  );
+
+  // Updating the same item with its own PDF must succeed
+  const savedId = await upsertProductInDb(
+    { DB: mockDb },
+    { id: 'item-a', title: 'Item A Updated', category: 'Prompt', downloadUrl: '/guides/shared.pdf' }
+  );
+  assert.equal(savedId, 'item-a');
 });

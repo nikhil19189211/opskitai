@@ -21,9 +21,10 @@ export async function onRequestPost(context) {
     return Response.json({ ok: true, id });
   } catch (error) {
     console.error(JSON.stringify({ message: 'admin product save failed', error: String(error) }));
+    const status = Number.isInteger(error?.status) ? error.status : 500;
     return Response.json(
       { error: error instanceof Error ? error.message : 'Failed to save product.' },
-      { status: 500 }
+      { status }
     );
   }
 }

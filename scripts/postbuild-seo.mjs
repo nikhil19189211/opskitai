@@ -79,7 +79,9 @@ function buildItemHtml(baseHtml, item) {
   const canonicalUrl = `${siteOrigin}/item/${encodeURIComponent(item.id)}`;
   const fullTitle = `${item.title} — OpsKitAI`;
   const desc = item.summary || SITE_CONFIG.heroSubcopy;
-  const schemaType = item.category === 'Setup Guides' ? 'TechArticle' : 'SoftwareApplication';
+  const schemaType = ['Guide', 'Prompt', 'Resources', 'Setup Guides'].includes(item.category)
+    ? 'TechArticle'
+    : 'SoftwareApplication';
 
   const jsonLd = {
     '@context': 'https://schema.org',

@@ -16,13 +16,13 @@ import {
 } from '@phosphor-icons/react';
 import { CATEGORIES } from '../data/catalog';
 
-const PRODUCT_CATEGORIES = CATEGORIES.filter((c) => c !== 'All');
+const PRODUCT_CATEGORIES = CATEGORIES;
 const MAX_UPLOAD_BYTES = 95 * 1024 * 1024;
 
 const EMPTY_PRODUCT = {
   id: '',
   title: '',
-  category: 'Paid Project',
+  category: 'Project',
   pricingType: 'paid',
   priceInr: 299,
   priceUsd: 9,
@@ -72,6 +72,8 @@ export default function AdminPanel({ onBackToSite, onCatalogUpdated, onNotify })
 
   const [orderQuery, setOrderQuery] = useState('');
   const [productQuery, setProductQuery] = useState('');
+  const [productCategoryFilter, setProductCategoryFilter] = useState('All');
+  const [productPriceFilter, setProductPriceFilter] = useState('all');
   const [reelQuery, setReelQuery] = useState('');
 
   const [productForm, setProductForm] = useState(EMPTY_PRODUCT);
@@ -249,16 +251,31 @@ export default function AdminPanel({ onBackToSite, onCatalogUpdated, onNotify })
   function startCreateProduct() {
     setEditingProductId(null);
     setProductNotice(null);
-    setProductForm(EMPTY_PRODUCT);
+    setProductForm({
+      ...EMPTY_PRODUCT,
+      category:
+        productCategoryFilter !== 'All' && PRODUCT_CATEGORIES.includes(productCategoryFilter)
+          ? productCategoryFilter
+          : PRODUCT_CATEGORIES[0],
+    });
     productFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function startEditProduct(p) {
     setEditingProductId(p.id);
-    setProductNotice(null);
+    const hasValidCategory = PRODUCT_CATEGORIES.includes(p.category);
+    setProductNotice(
+      hasValidCategory
+        ? null
+        : {
+            ok: false,
+            message: `Legacy category "${p.category}" mapped to "${PRODUCT_CATEGORIES[0]}". Pick target section and Save.`,
+          }
+    );
     setProductForm({
       ...EMPTY_PRODUCT,
       ...p,
+      category: hasValidCategory ? p.category : PRODUCT_CATEGORIES[0],
       stackText: (p.stack || []).join(', '),
       overviewText: (p.overview || []).join('\n\n'),
       highlightsText: (p.highlights || []).join('\n'),
@@ -268,8 +285,27 @@ export default function AdminPanel({ onBackToSite, onCatalogUpdated, onNotify })
 
   async function handleSaveProduct(e) {
     e.preventDefault();
-    setBusyAction('save-product');
     setProductNotice(null);
+
+    const cleanId = String(productForm.id || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]/g, '-')
+      .replace(/-+/g, '-');
+    const cleanDownloadUrl = String(productForm.downloadUrl || '').trim();
+    if (cleanDownloadUrl) {
+      const dup = products.find(
+        (item) => String(item.downloadUrl || '').trim() === cleanDownloadUrl && item.id !== cleanId
+      );
+      if (dup) {
+        const msg = `PDF "${cleanDownloadUrl}" already belongs to "${dup.title}" (${dup.category}). One PDF can only be in one section.`;
+        setProductNotice({ ok: false, message: msg });
+        onNotify?.(msg);
+        return;
+      }
+    }
+
+    setBusyAction('save-product');
     try {
       const stack = String(productForm.stackText || '')
         .split(',')
@@ -511,7 +547,17 @@ export default function AdminPanel({ onBackToSite, onCatalogUpdated, onNotify })
       .includes(q);
   });
 
+  const productSectionCounts = PRODUCT_CATEGORIES.reduce(
+    (acc, cat) => {
+      acc[cat] = products.filter((p) => p.category === cat).length;
+      return acc;
+    },
+    { All: products.length }
+  );
+
   const filteredProducts = products.filter((p) => {
+    if (productCategoryFilter !== 'All' && p.category !== productCategoryFilter) return false;
+    if (productPriceFilter !== 'all' && p.pricingType !== productPriceFilter) return false;
     const q = productQuery.trim().toLowerCase();
     if (!q) return true;
     return [p.id, p.title, p.category, ...(p.stack || [])].join(' ').toLowerCase().includes(q);
@@ -768,7 +814,9 @@ export default function AdminPanel({ onBackToSite, onCatalogUpdated, onNotify })
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-4 items-start">
             <div className="surface-card rounded-[20px] p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display font-bold text-sm sm:text-base text-primary">Catalog Items</h2>
+                <h2 className="font-display font-bold text-sm sm:text-base text-primary">
+                  Catalog Items ({filteredProducts.length})
+                </h2>
                 <button
                   type="button"
                   onClick={startCreateProduct}
@@ -779,16 +827,73 @@ export default function AdminPanel({ onBackToSite, onCatalogUpdated, onNotify })
                 </button>
               </div>
 
-              <input
-                type="search"
-                aria-label="Filter catalog items"
-                value={productQuery}
-                onChange={(e) => setProductQuery(e.target.value)}
-                placeholder="Filter by title, slug, or stack..."
-                className="field-input w-full h-10 sm:h-8 px-3 rounded-full text-base sm:text-xs"
-              />
+              <div className="space-y-2">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap pb-0.5">
+                  {['All', ...PRODUCT_CATEGORIES].map((cat) => {
+                    const active = productCategoryFilter === cat;
+                    const count = productSectionCounts[cat] ?? 0;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setProductCategoryFilter(cat)}
+                        aria-pressed={active}
+                        className={`inline-flex items-center gap-1 min-h-8 sm:min-h-7 px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[var(--accent)] text-[var(--accent-ink)] border-transparent font-semibold'
+                            : 'bg-[var(--bg)] text-secondary border-hairline hover:text-primary'
+                        }`}
+                      >
+                        <span>{cat}</span>
+                        <span className="font-mono-code text-[10px] opacity-80">{count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="search"
+                    aria-label="Filter catalog items"
+                    value={productQuery}
+                    onChange={(e) => setProductQuery(e.target.value)}
+                    placeholder="Filter by title, slug, or stack..."
+                    className="field-input flex-1 min-w-[180px] h-10 sm:h-8 px-3 rounded-full text-base sm:text-xs"
+                  />
+
+                  <div className="surface-inset inline-flex items-center p-0.5 rounded-full gap-0.5 shrink-0">
+                    {[
+                      { id: 'all', label: 'All' },
+                      { id: 'free', label: 'Free' },
+                      { id: 'paid', label: 'Paid' },
+                    ].map((opt) => {
+                      const active = productPriceFilter === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setProductPriceFilter(opt.id)}
+                          aria-pressed={active}
+                          className={`min-h-8 sm:min-h-7 px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[var(--text-primary)] text-[var(--bg-elevated)] font-semibold'
+                              : 'text-secondary hover:text-primary'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
 
               <div className="space-y-2 max-h-[540px] overflow-y-auto pr-1">
+                {filteredProducts.length === 0 && (
+                  <p className="text-xs text-muted py-4 text-center">
+                    No catalog items match current filters.
+                  </p>
+                )}
                 {filteredProducts.map((p) => {
                   const delKey = `prod:${p.id}`;
                   const confirming = confirmDeleteKey === delKey;

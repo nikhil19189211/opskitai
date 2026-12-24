@@ -73,9 +73,17 @@ export default function App() {
   const [activeItemId, setActiveItemId] = useState(getItemIdFromLocation);
   const [catalogItems, setCatalogItems] = useState(CATALOG_ITEMS);
   const [reelHighlights, setReelHighlights] = useState(REEL_HIGHLIGHTS);
-  const [activeCategory, setActiveCategory] = useState('All');
+  const [activeCategory, setActiveCategory] = useState(CATEGORIES[0]);
+  const [priceFilter, setPriceFilter] = useState('all');
+  const [onlyLatest, setOnlyLatest] = useState(false);
+  const [activeTag, setActiveTag] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const deferredSearch = useDeferredValue(searchQuery);
+
+  const handleSelectCategory = (category) => {
+    setActiveCategory(category);
+    setActiveTag('All');
+  };
 
   const [checkoutModalItem, setCheckoutModalItem] = useState(null);
   const [paymentBanner, setPaymentBanner] = useState(getPaymentBannerFromLocation);
@@ -243,25 +251,57 @@ export default function App() {
 
   const stats = useMemo(() => {
     return {
-      guides: catalogItems.filter((i) => i.category === 'Setup Guides').length,
-      freeProjects: catalogItems.filter((i) => i.category === 'Free Project').length,
-      paidProjects: catalogItems.filter((i) => i.category === 'Paid Project').length,
+      guides: catalogItems.filter((i) =>
+        ['Guide', 'Prompt', 'Resources', 'Setup Guides'].includes(i.category)
+      ).length,
+      github: catalogItems.filter((i) => i.category === 'Github').length,
+      projects: catalogItems.filter((i) =>
+        ['Project', 'Free Project', 'Paid Project'].includes(i.category)
+      ).length,
     };
   }, [catalogItems]);
 
+  const categoryItems = useMemo(() => {
+    return catalogItems.filter((item) => item.category === activeCategory);
+  }, [catalogItems, activeCategory]);
+
+  const availableTags = useMemo(() => {
+    const counts = new Map();
+    for (const item of categoryItems) {
+      for (const tag of item.stack || []) {
+        counts.set(tag, (counts.get(tag) || 0) + 1);
+      }
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 7)
+      .map(([tag]) => tag);
+  }, [categoryItems]);
+
   const filteredItems = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
-    return catalogItems.filter((item) => {
-      const matchesCat = activeCategory === 'All' || item.category === activeCategory;
-      if (!matchesCat) return false;
+    return categoryItems.filter((item) => {
+      if (priceFilter !== 'all' && item.pricingType !== priceFilter) return false;
+      if (onlyLatest && !item.isLatest) return false;
+      if (activeTag !== 'All' && !(item.stack || []).includes(activeTag)) return false;
       if (!q) return true;
 
-      const haystack = [item.title, item.summary, item.category, ...item.stack]
+      const haystack = [item.title, item.summary, item.category, ...(item.stack || [])]
         .join(' ')
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [catalogItems, activeCategory, deferredSearch]);
+  }, [categoryItems, priceFilter, onlyLatest, activeTag, deferredSearch]);
+
+  const hasActiveFilters =
+    priceFilter !== 'all' || onlyLatest || activeTag !== 'All' || searchQuery.trim() !== '';
+
+  const resetFilters = () => {
+    setPriceFilter('all');
+    setOnlyLatest(false);
+    setActiveTag('All');
+    setSearchQuery('');
+  };
 
   function handleSelectCurrency(code) {
     saveCurrencyOverride(code);
@@ -404,8 +444,8 @@ export default function App() {
         }}
         onResetFilters={() => {
           navigateHome();
-          setActiveCategory('All');
-          setSearchQuery('');
+          handleSelectCategory(CATEGORIES[0]);
+          resetFilters();
         }}
       />
 
@@ -489,64 +529,172 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Sleek Filter & Search Toolbar */}
-                <div className="surface-card rounded-2xl lg:rounded-full p-2 mb-5 sm:mb-7 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
-                  <div
-                    ref={filterBarRef}
-                    role="tablist"
-                    aria-label="Filter catalog by category"
-                    className="relative flex flex-wrap items-center gap-1.5"
-                  >
-                    <span
-                      aria-hidden="true"
-                      style={{
-                        transform: `translate(${pillStyle.left}px, ${pillStyle.top}px)`,
-                        width: `${pillStyle.width}px`,
-                        height: `${pillStyle.height}px`,
-                        opacity: pillStyle.opacity,
-                      }}
-                      className="absolute top-0 left-0 rounded-full bg-[var(--accent)] pointer-events-none transition-all duration-200 ease-out"
-                    />
+                {/* Unified Section Tabs, Search & Per-Section Sub-Filters */}
+                <div className="surface-card rounded-2xl p-2 sm:p-2.5 mb-5 sm:mb-7">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 pb-2 border-b border-hairline">
+                    <div
+                      ref={filterBarRef}
+                      role="tablist"
+                      aria-label="Filter catalog by section"
+                      className="relative flex flex-wrap items-center gap-1 sm:gap-1.5"
+                    >
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          transform: `translate(${pillStyle.left}px, ${pillStyle.top}px)`,
+                          width: `${pillStyle.width}px`,
+                          height: `${pillStyle.height}px`,
+                          opacity: pillStyle.opacity,
+                        }}
+                        className="absolute top-0 left-0 rounded-full bg-[var(--accent)] pointer-events-none transition-all duration-200 ease-out"
+                      />
 
-                    {CATEGORIES.map((category) => {
-                      const isActive = activeCategory === category;
-                      return (
-                        <button
-                          key={category}
-                          ref={(el) => {
-                            tabRefs.current[category] = el;
-                          }}
-                          type="button"
-                          role="tab"
-                          aria-selected={isActive}
-                          onClick={() => setActiveCategory(category)}
-                          className={`filter-tab relative z-10 h-7 sm:h-8 px-2.5 sm:px-3 text-[11px] sm:text-xs whitespace-nowrap cursor-pointer shrink-0 border ${
-                            isActive
-                              ? 'active border-transparent'
-                              : 'bg-[var(--bg)]/70 border-hairline sm:bg-transparent sm:border-transparent'
-                          }`}
-                        >
-                          {category}
-                        </button>
-                      );
-                    })}
+                      {CATEGORIES.map((category) => {
+                        const isActive = activeCategory === category;
+                        return (
+                          <button
+                            key={category}
+                            ref={(el) => {
+                              tabRefs.current[category] = el;
+                            }}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            onClick={() => handleSelectCategory(category)}
+                            className={`filter-tab relative z-10 h-7 sm:h-8 px-2.5 sm:px-3.5 text-[11px] sm:text-xs whitespace-nowrap cursor-pointer shrink-0 border ${
+                              isActive
+                                ? 'active border-transparent'
+                                : 'bg-[var(--bg)]/80 border-hairline sm:bg-transparent sm:border-transparent'
+                            }`}
+                          >
+                            {category}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="relative w-full lg:w-60 shrink-0">
+                      <MagnifyingGlass
+                        className="w-3.5 h-3.5 text-accent/80 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                        weight="bold"
+                        aria-hidden="true"
+                      />
+                      <input
+                        ref={searchInputRef}
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        aria-label="Search projects, stack, or setup guides"
+                        placeholder="Search stack or guide..."
+                        className="field-input w-full h-8 pl-8 pr-3 rounded-full text-xs"
+                      />
+                    </div>
                   </div>
 
-                  <div className="relative w-full lg:w-60 shrink-0">
-                    <MagnifyingGlass
-                      className="w-3.5 h-3.5 text-accent/80 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                      weight="bold"
-                      aria-hidden="true"
-                    />
-                    <input
-                      ref={searchInputRef}
-                      type="search"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      aria-label="Search projects, stack, or setup guides"
-                      placeholder="Search stack or guide..."
-                      className="field-input w-full h-8 pl-8 pr-3 rounded-full text-xs"
-                    />
+                  {/* Per-Section Sub-Filters (Pricing Track, Latest, Section Stack Tags) */}
+                  <div
+                    role="group"
+                    aria-label={`Filters for ${activeCategory}`}
+                    className="pt-2 flex flex-col sm:flex-row sm:items-center gap-2"
+                  >
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="surface-inset inline-flex items-center p-0.5 rounded-full gap-0.5">
+                        {[
+                          { id: 'all', label: 'All' },
+                          { id: 'free', label: 'Free' },
+                          { id: 'paid', label: 'Paid' },
+                        ].map((opt) => {
+                          const active = priceFilter === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setPriceFilter(opt.id)}
+                              aria-pressed={active}
+                              className={`h-7 px-2.5 sm:px-3 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-[var(--text-primary)] text-[var(--bg-elevated)] shadow-xs font-semibold'
+                                  : 'text-secondary hover:text-primary'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setOnlyLatest((v) => !v)}
+                        aria-pressed={onlyLatest}
+                        className={`inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-[11px] font-medium whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
+                          onlyLatest
+                            ? 'bg-[var(--accent)] text-[var(--accent-ink)] border-transparent shadow-xs font-semibold'
+                            : 'bg-[var(--surface)] text-secondary border-hairline hover:border-[var(--border-strong)] hover:text-primary'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            onlyLatest ? 'bg-[var(--accent-ink)]' : 'bg-[var(--accent)]'
+                          }`}
+                        />
+                        Latest
+                      </button>
+
+                      {hasActiveFilters && (
+                        <button
+                          type="button"
+                          onClick={resetFilters}
+                          className="sm:hidden ml-auto h-7 px-2.5 rounded-full text-[11px] font-semibold text-accent hover:bg-[var(--accent-soft)] whitespace-nowrap transition-colors cursor-pointer"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+
+                    {availableTags.length > 0 && (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className="hidden sm:inline-block h-4 w-px bg-[var(--border)] shrink-0"
+                        />
+
+                        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap min-w-0 flex-1 py-0.5">
+                          <span className="hidden md:inline font-mono-code text-[10px] uppercase tracking-wider text-muted mr-0.5 shrink-0">
+                            Stack:
+                          </span>
+                          {availableTags.map((tag) => {
+                            const active = activeTag === tag;
+                            return (
+                              <button
+                                key={tag}
+                                type="button"
+                                onClick={() => setActiveTag(active ? 'All' : tag)}
+                                aria-pressed={active}
+                                className={`h-7 px-2.5 rounded-full font-mono-code text-[10px] sm:text-[11px] whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                                  active
+                                    ? 'bg-[var(--accent-soft)] text-accent border-[var(--accent)]/40 font-semibold'
+                                    : 'bg-[var(--bg)] text-secondary border-hairline hover:border-[var(--border-strong)] hover:text-primary'
+                                }`}
+                              >
+                                {tag}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+
+                    {hasActiveFilters && (
+                      <button
+                        type="button"
+                        onClick={resetFilters}
+                        className="hidden sm:inline-flex items-center h-7 px-2.5 rounded-full text-[11px] font-semibold text-accent hover:bg-[var(--accent-soft)] whitespace-nowrap shrink-0 transition-colors cursor-pointer ml-auto"
+                      >
+                        Reset
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -567,25 +715,30 @@ export default function App() {
                   <div className="surface-card rounded-[16px] sm:rounded-[20px] p-6 sm:p-8 text-center max-w-md mx-auto">
                     <Sparkle className="w-5 h-5 sm:w-6 sm:h-6 text-accent mx-auto mb-2" weight="duotone" aria-hidden="true" />
                     <h3 className="font-display font-bold text-xs sm:text-sm text-primary">
-                      {!searchQuery && activeCategory !== 'All'
+                      {!hasActiveFilters
                         ? `No ${activeCategory} added yet`
-                        : 'No matching projects or guides'}
+                        : 'No matching items found'}
                     </h3>
                     <p className="mt-1 text-[11px] sm:text-xs text-secondary">
-                      {!searchQuery && activeCategory !== 'All'
-                        ? 'New drops are added regularly — check back soon or view All items.'
-                        : 'Try clearing your search or switching back to All categories.'}
+                      {!hasActiveFilters
+                        ? `New drops are added regularly — check back soon or explore ${CATEGORIES[0]}.`
+                        : `Try clearing your filters inside ${activeCategory} or switch sections.`}
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveCategory('All');
-                        setSearchQuery('');
-                      }}
-                      className="mt-3 inline-flex items-center h-7 sm:h-8 px-3.5 sm:px-4 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-[11px] sm:text-xs font-semibold cursor-pointer"
-                    >
-                      {!searchQuery && activeCategory !== 'All' ? 'View All Items' : 'Reset Filters'}
-                    </button>
+                    {(hasActiveFilters || activeCategory !== CATEGORIES[0]) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (hasActiveFilters) {
+                            resetFilters();
+                          } else {
+                            handleSelectCategory(CATEGORIES[0]);
+                          }
+                        }}
+                        className="mt-3 inline-flex items-center h-7 sm:h-8 px-3.5 sm:px-4 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-[11px] sm:text-xs font-semibold cursor-pointer"
+                      >
+                        {hasActiveFilters ? 'Reset Filters' : `Browse ${CATEGORIES[0]}`}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

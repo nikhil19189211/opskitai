@@ -3,10 +3,11 @@
  * OPSKITAI CATALOG & CONTENT CONFIG
  * ============================================================================
  * Edit this single file (and `src/data/setupGuides.js`) to add your own:
- *   1. Paid Project            (category: "Paid Project", pricingType: "paid")
- *   2. Free Project           (category: "Free Project", pricingType: "free")
- *   3. Free Resources         (category: "Free Resources", pricingType: "free")
- *   4. Setup Guides           (category: "Setup Guides", pricingType: "free", guide: { ... })
+ *   1. Project                 (category: "Project", pricingType: "free" | "paid")
+ *   2. Github                  (category: "Github", pricingType: "free" | "paid")
+ *   3. Guide                   (category: "Guide", pricingType: "free" | "paid", guide: { ... })
+ *   4. Prompt                  (category: "Prompt", pricingType: "free" | "paid", guide: { ... })
+ *   5. Resources               (category: "Resources", pricingType: "free" | "paid")
  *
  * Every entry automatically gets its own dedicated page at `#/item/<id>`
  * displaying `overview`, `deliverables`, `milestones`, `fileTree`, `guide`, and `faqs`.
@@ -37,11 +38,11 @@ export const SITE_CONFIG = {
 };
 
 export const CATEGORIES = [
-  'All',
-  'Paid Project',
-  'Free Project',
-  'Free Resources',
-  'Setup Guides',
+  'Project',
+  'Github',
+  'Guide',
+  'Prompt',
+  'Resources',
 ];
 
 /**

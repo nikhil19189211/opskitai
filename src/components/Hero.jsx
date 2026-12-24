@@ -193,15 +193,15 @@ export default function Hero({ stats, onExploreClick }) {
         <div className="mt-3.5 sm:mt-5 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
           <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-[var(--bg-elevated)] border border-hairline text-[10px] sm:text-[11px] text-secondary">
             <BookOpenText className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-accent" weight="fill" aria-hidden="true" />
-            <strong className="font-mono-code text-primary">{stats.guides}</strong> Setup Guides
+            <strong className="font-mono-code text-primary">{stats.guides}</strong> Guides & Prompts
           </span>
           <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-[var(--bg-elevated)] border border-hairline text-[10px] sm:text-[11px] text-secondary">
             <FolderOpen className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[var(--success)]" weight="fill" aria-hidden="true" />
-            <strong className="font-mono-code text-primary">{stats.freeProjects}</strong> Free Projects
+            <strong className="font-mono-code text-primary">{stats.github}</strong> GitHub
           </span>
           <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-[var(--bg-elevated)] border border-hairline text-[10px] sm:text-[11px] text-secondary">
             <ShoppingBagOpen className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-accent" weight="fill" aria-hidden="true" />
-            <strong className="font-mono-code text-primary">{stats.paidProjects}</strong> Paid Projects
+            <strong className="font-mono-code text-primary">{stats.projects}</strong> Projects
           </span>
         </div>
 

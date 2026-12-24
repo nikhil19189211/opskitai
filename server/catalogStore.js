@@ -184,7 +184,25 @@ export async function upsertProductInDb(env, data) {
 
   const r2Key = String(data.r2Key || '').trim();
   if (r2Key && !isSafeR2Key(r2Key)) {
-    throw new Error('Invalid r2Key format.');
+    const err = new Error('Invalid r2Key format.');
+    err.status = 400;
+    throw err;
+  }
+
+  const downloadUrl = String(data.downloadUrl || '').trim();
+  if (downloadUrl) {
+    const dup = await env.DB.prepare(
+      'SELECT id, title, category FROM products WHERE download_url = ?1 AND id != ?2 LIMIT 1'
+    )
+      .bind(downloadUrl, cleanId)
+      .first();
+    if (dup) {
+      const err = new Error(
+        `PDF "${downloadUrl}" already belongs to "${dup.title}" (${dup.category}). One PDF can only be in one section.`
+      );
+      err.status = 409;
+      throw err;
+    }
   }
 
   await env.DB.prepare(
@@ -212,7 +230,7 @@ export async function upsertProductInDb(env, data) {
     .bind(
       cleanId,
       String(data.title || '').trim(),
-      String(data.category || 'Paid Project').trim(),
+      String(data.category || 'Project').trim(),
       data.pricingType === 'paid' ? 'paid' : 'free',
       Math.max(0, Number(data.priceInr || 0)),
       Math.max(0, Number(data.priceUsd || 0)),
