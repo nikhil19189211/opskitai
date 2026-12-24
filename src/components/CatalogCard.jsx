@@ -12,6 +12,7 @@ export default function CatalogCard({
   item,
   currencyCode,
   onBuyOrDownload,
+  onViewPdf,
   className = '',
 }) {
   const cardRef = useRef(null);
@@ -68,7 +69,10 @@ export default function CatalogCard({
   }
 
   function openPrimaryAction(e) {
-    if (safePdfUrl) return;
+    if (safePdfUrl) {
+      onViewPdf?.(item);
+      return;
+    }
     e.preventDefault();
     onBuyOrDownload(item);
   }

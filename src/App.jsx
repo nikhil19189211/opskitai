@@ -19,6 +19,13 @@ import {
   saveCurrencyOverride,
 } from './utils/currency';
 import { getSafeExternalUrl } from './utils/url';
+import {
+  trackPageViewOncePerSession,
+  trackItemView,
+  trackItemDownload,
+  trackCheckoutOpen,
+  trackReelClick,
+} from './utils/analytics';
 import Header from './components/Header';
 import Hero from './components/Hero';
 import ReelStrip from './components/ReelStrip';
@@ -133,6 +140,12 @@ export default function App() {
     loadLiveCatalog(controller.signal);
     return () => controller.abort();
   }, [loadLiveCatalog]);
+
+  useEffect(() => {
+    if (!isAdminRoute) {
+      trackPageViewOncePerSession();
+    }
+  }, [isAdminRoute]);
 
   // Sync route state & meta tags on Back/Forward navigation
   useEffect(() => {
@@ -326,6 +339,7 @@ export default function App() {
   }
 
   function triggerFreeDownload(item) {
+    trackItemDownload(item.id);
     const safeUrl = getSafeExternalUrl(item.downloadUrl);
     if (safeUrl) {
       if (safeUrl.startsWith('/')) {
@@ -416,6 +430,7 @@ export default function App() {
       triggerFreeDownload(item);
       return;
     }
+    trackCheckoutOpen(item.id);
     setCheckoutModalItem(item);
   }
 
@@ -427,6 +442,7 @@ export default function App() {
     }
     const safePdfUrl = target.pricingType === 'free' ? getSafeExternalUrl(target.downloadUrl) : null;
     if (safePdfUrl) {
+      trackItemView(target.id);
       window.open(safePdfUrl, '_blank', 'noopener,noreferrer');
       return;
     }
@@ -443,6 +459,7 @@ export default function App() {
       handleOpenGuideFromReel(highlight.guideId);
       return;
     }
+    trackReelClick(highlight.id);
     const safeHref = getSafeExternalUrl(highlight.href);
     if (safeHref) {
       window.open(safeHref, '_blank', 'noopener,noreferrer');
@@ -688,6 +705,7 @@ export default function App() {
                           item={item}
                           currencyCode={currencyState.code}
                           onBuyOrDownload={handleBuyOrDownload}
+                          onViewPdf={(viewed) => trackItemView(viewed.id)}
                           className="shrink-0 w-[85%] max-w-[330px] snap-center sm:w-auto sm:max-w-none sm:snap-none"
                         />
                       ))}

@@ -2,19 +2,41 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import {
   ArrowLeft,
   ArrowClockwise,
+  ChartBar,
   CheckCircle,
   CloudArrowUp,
   Database,
+  DownloadSimple,
+  Eye,
   FilmSlate,
+  Globe,
   LockKey,
   Package,
   Plus,
   Receipt,
   SignOut,
   Trash,
+  Users,
   WarningCircle,
 } from '@phosphor-icons/react';
 import { CATEGORIES } from '../data/catalog';
+
+const EMPTY_ANALYTICS = {
+  range: '30d',
+  summary: {
+    todayVisitors: 0,
+    todayPageViews: 0,
+    uniqueVisitors: 0,
+    pageViews: 0,
+    itemViews: 0,
+    itemDownloads: 0,
+    checkoutOpens: 0,
+    reelClicks: 0,
+  },
+  dailySeries: [],
+  byItem: {},
+  topCountries: [],
+};
 
 const PRODUCT_CATEGORIES = CATEGORIES;
 const STATUS_BADGES = ['', 'Latest', 'Popular', 'Trending', 'Must Try', 'Updated'];
@@ -62,12 +84,16 @@ export default function AdminPanel({ onBackToSite, onCatalogUpdated, onNotify })
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
 
-  const [tab, setTab] = useState('orders');
+  const [tab, setTab] = useState('analytics');
   const [loadingData, setLoadingData] = useState(false);
   const [products, setProducts] = useState([]);
   const [reels, setReels] = useState([]);
   const [orders, setOrders] = useState([]);
   const [stats, setStats] = useState({ totalOrders: 0, inrRevenue: 0, usdRevenue: 0, failedEmails: 0 });
+  const [analytics, setAnalytics] = useState(EMPTY_ANALYTICS);
+  const [analyticsRange, setAnalyticsRange] = useState('30d');
+  const [analyticsSort, setAnalyticsSort] = useState('total');
+  const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [health, setHealth] = useState({});
   const [dataSource, setDataSource] = useState('static');
 
@@ -106,6 +132,7 @@ export default function AdminPanel({ onBackToSite, onCatalogUpdated, onNotify })
       setReels(data.reels || []);
       setOrders(data.orders || []);
       setStats(data.stats || { totalOrders: 0, inrRevenue: 0, usdRevenue: 0, failedEmails: 0 });
+      setAnalytics(data.analytics || EMPTY_ANALYTICS);
       setHealth(data.health || {});
       setDataSource(data.source || 'static');
     } catch {
@@ -114,6 +141,23 @@ export default function AdminPanel({ onBackToSite, onCatalogUpdated, onNotify })
       setLoadingData(false);
     }
   }, [onNotify]);
+
+  async function handleChangeAnalyticsRange(nextRange) {
+    setAnalyticsRange(nextRange);
+    setLoadingAnalytics(true);
+    try {
+      const res = await fetch(`/api/admin/analytics?range=${encodeURIComponent(nextRange)}`, {
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to load analytics');
+      const data = await res.json();
+      setAnalytics(data || EMPTY_ANALYTICS);
+    } catch (err) {
+      onNotify?.(err.message || 'Analytics refresh failed');
+    } finally {
+      setLoadingAnalytics(false);
+    }
+  }
 
   useEffect(() => {
     fetch('/api/admin/auth', { credentials: 'include' })
@@ -659,6 +703,7 @@ export default function AdminPanel({ onBackToSite, onCatalogUpdated, onNotify })
         {/* Workspace Tabs */}
         <div role="tablist" aria-label="Admin sections" className="flex flex-wrap gap-2">
           {[
+            { id: 'analytics', label: 'Analytics', icon: ChartBar },
             { id: 'orders', label: `Orders (${orders.length})`, icon: Receipt },
             { id: 'products', label: `Products (${products.length})`, icon: Package },
             { id: 'reels', label: `Reels (${reels.length})`, icon: FilmSlate },
@@ -701,6 +746,363 @@ export default function AdminPanel({ onBackToSite, onCatalogUpdated, onNotify })
             );
           })}
         </div>
+
+        {/* Tab 0: Visitors & Item Views Analytics Dashboard */}
+        {tab === 'analytics' && (() => {
+          const aSum = analytics?.summary || EMPTY_ANALYTICS.summary;
+          const byItem = analytics?.byItem || {};
+          const daily = analytics?.dailySeries || [];
+          const countries = analytics?.topCountries || [];
+          const maxDailyTraffic = Math.max(
+            1,
+            ...daily.map((d) => Math.max(d.pageViews || 0, (d.itemViews || 0) + (d.itemDownloads || 0)))
+          );
+          const totalCountryVisits = Math.max(
+            1,
+            countries.reduce((acc, c) => acc + (c.visits || 0), 0)
+          );
+
+          const rankedItems = products
+            .map((p) => {
+              const m = byItem[p.id] || { views: 0, downloads: 0, checkouts: 0 };
+              const paidCount = orders.filter((o) => o.item_id === p.id).length;
+              return {
+                id: p.id,
+                title: p.title,
+                category: p.category,
+                pricingType: p.pricingType,
+                statusBadge: p.statusBadge || (p.isLatest ? 'Latest' : ''),
+                views: m.views,
+                downloads: m.downloads,
+                checkouts: m.checkouts,
+                paidCount,
+                totalActivity: m.views + m.downloads + m.checkouts,
+              };
+            })
+            .sort((a, b) => {
+              if (analyticsSort === 'views') return b.views - a.views || b.downloads - a.downloads;
+              if (analyticsSort === 'downloads') return b.downloads - a.downloads || b.views - a.views;
+              return b.totalActivity - a.totalActivity || b.views - a.views;
+            });
+
+          const sectionTotals = PRODUCT_CATEGORIES.map((cat) => {
+            const list = rankedItems.filter((i) => i.category === cat);
+            return {
+              category: cat,
+              items: list.length,
+              views: list.reduce((s, i) => s + i.views, 0),
+              downloads: list.reduce((s, i) => s + i.downloads, 0),
+            };
+          });
+
+          return (
+            <div className="space-y-4">
+              {/* Header & Range Switcher */}
+              <div className="surface-card rounded-[20px] p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-display font-bold text-sm sm:text-base text-primary">
+                      Visitors &amp; Item Engagement
+                    </h2>
+                    <p className="text-[11px] text-muted">
+                      Privacy-safe daily unique visitors, PDF opens, downloads &amp; country share stored in D1.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="surface-inset inline-flex items-center p-0.5 rounded-full gap-0.5">
+                      {[
+                        { id: '7d', label: '7 Days' },
+                        { id: '30d', label: '30 Days' },
+                        { id: 'all', label: 'All Time' },
+                      ].map((opt) => {
+                        const active = analyticsRange === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            disabled={loadingAnalytics}
+                            onClick={() => handleChangeAnalyticsRange(opt.id)}
+                            aria-pressed={active}
+                            className={`min-h-8 sm:min-h-7 px-2.5 sm:px-3 rounded-full text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-[var(--text-primary)] text-[var(--bg-elevated)] font-semibold'
+                                : 'text-secondary hover:text-primary'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={loadingAnalytics}
+                      onClick={() => handleChangeAnalyticsRange(analyticsRange)}
+                      aria-label="Refresh analytics"
+                      className="min-h-8 min-w-8 sm:min-h-7 sm:min-w-7 px-2 rounded-full bg-[var(--surface-muted)] border border-hairline text-primary hover:text-accent inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <ArrowClockwise size={13} weight="bold" className={loadingAnalytics ? 'animate-spin' : ''} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Analytics KPI Cards */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="surface-inset rounded-2xl p-3">
+                    <div className="flex items-center justify-between gap-1 text-[10px] font-mono-code uppercase text-muted">
+                      <span>Today Visitors</span>
+                      <Users size={13} weight="bold" className="text-accent" aria-hidden="true" />
+                    </div>
+                    <div className="font-display font-bold text-xl text-primary mt-1 tabular-nums">
+                      {aSum.todayVisitors.toLocaleString()}
+                    </div>
+                    <div className="text-[10px] font-mono-code text-muted mt-0.5 tabular-nums">
+                      {aSum.todayPageViews} pageviews today
+                    </div>
+                  </div>
+
+                  <div className="surface-inset rounded-2xl p-3">
+                    <div className="flex items-center justify-between gap-1 text-[10px] font-mono-code uppercase text-muted">
+                      <span>Unique Visitors ({analyticsRange})</span>
+                      <Globe size={13} weight="bold" className="text-[var(--success)]" aria-hidden="true" />
+                    </div>
+                    <div className="font-display font-bold text-xl text-primary mt-1 tabular-nums">
+                      {aSum.uniqueVisitors.toLocaleString()}
+                    </div>
+                    <div className="text-[10px] font-mono-code text-muted mt-0.5 tabular-nums">
+                      {aSum.pageViews.toLocaleString()} total pageviews
+                    </div>
+                  </div>
+
+                  <div className="surface-inset rounded-2xl p-3">
+                    <div className="flex items-center justify-between gap-1 text-[10px] font-mono-code uppercase text-muted">
+                      <span>PDF Views</span>
+                      <Eye size={13} weight="bold" className="text-accent" aria-hidden="true" />
+                    </div>
+                    <div className="font-display font-bold text-xl text-primary mt-1 tabular-nums">
+                      {aSum.itemViews.toLocaleString()}
+                    </div>
+                    <div className="text-[10px] font-mono-code text-muted mt-0.5 tabular-nums">
+                      +{aSum.reelClicks} reel clicks
+                    </div>
+                  </div>
+
+                  <div className="surface-inset rounded-2xl p-3">
+                    <div className="flex items-center justify-between gap-1 text-[10px] font-mono-code uppercase text-muted">
+                      <span>PDF Downloads</span>
+                      <DownloadSimple size={13} weight="bold" className="text-[var(--success)]" aria-hidden="true" />
+                    </div>
+                    <div className="font-display font-bold text-xl text-primary mt-1 tabular-nums">
+                      {aSum.itemDownloads.toLocaleString()}
+                    </div>
+                    <div className="text-[10px] font-mono-code text-muted mt-0.5 tabular-nums">
+                      {aSum.checkoutOpens} checkout opens
+                    </div>
+                  </div>
+                </div>
+
+                {/* 14-Day Activity Chart */}
+                <div className="surface-inset rounded-2xl p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-display font-semibold text-xs text-primary">
+                      Daily Traffic Trend (Last 14 Active Days)
+                    </span>
+                    <div className="flex items-center gap-3 text-[10px] font-mono-code text-muted">
+                      <span className="inline-flex items-center gap-1">
+                        <span className="w-2 h-2 rounded-xs bg-[var(--text-primary)]" /> Pageviews
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="w-2 h-2 rounded-xs bg-[var(--accent)]" /> Item Views+DL
+                      </span>
+                    </div>
+                  </div>
+
+                  {daily.length === 0 ? (
+                    <p className="text-xs text-muted py-6 text-center">
+                      No visitor traffic recorded in D1 yet. Visit the storefront via Cloudflare Pages or `wrangler pages dev` to record visits.
+                    </p>
+                  ) : (
+                    <div className="grid grid-flow-col auto-cols-fr gap-1.5 sm:gap-2 items-end h-28 pt-2">
+                      {daily.map((d) => {
+                        const pvPct = Math.max(6, Math.round(((d.pageViews || 0) / maxDailyTraffic) * 100));
+                        const itemAct = (d.itemViews || 0) + (d.itemDownloads || 0);
+                        const itemPct = itemAct > 0 ? Math.max(6, Math.round((itemAct / maxDailyTraffic) * 100)) : 0;
+                        return (
+                          <div
+                            key={d.day}
+                            title={`${d.day}: ${d.uniqueVisitors} unique, ${d.pageViews} views, ${d.itemViews} PDF views, ${d.itemDownloads} downloads`}
+                            className="flex flex-col items-center justify-end h-full gap-1 min-w-0"
+                          >
+                            <div className="w-full flex items-end justify-center gap-0.5 flex-1 min-h-0">
+                              <span
+                                style={{ height: `${pvPct}%` }}
+                                className="w-2 sm:w-2.5 rounded-t-sm bg-[var(--text-primary)]/85 transition-all"
+                              />
+                              <span
+                                style={{ height: `${itemPct}%` }}
+                                className="w-2 sm:w-2.5 rounded-t-sm bg-[var(--accent)] transition-all"
+                              />
+                            </div>
+                            <span className="font-mono-code text-[9px] text-muted truncate max-w-full">
+                              {d.day.slice(5)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Section Summary + Top Countries */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="surface-card rounded-[20px] p-4 sm:p-5 space-y-3">
+                  <h3 className="font-display font-bold text-sm text-primary">
+                    Section Breakdown
+                  </h3>
+                  <div className="space-y-2">
+                    {sectionTotals.map((sec) => (
+                      <div
+                        key={sec.category}
+                        className="surface-inset rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <span className="font-display font-semibold text-primary">{sec.category}</span>
+                          <span className="font-mono-code text-[10px] text-muted ml-2">
+                            {sec.items} {sec.items === 1 ? 'item' : 'items'}
+                          </span>
+                        </div>
+                        <div className="font-mono-code text-[11px] flex items-center gap-3 tabular-nums">
+                          <span className="text-primary">{sec.views} views</span>
+                          <span className="text-[var(--success)] font-semibold">{sec.downloads} DL</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="surface-card rounded-[20px] p-4 sm:p-5 space-y-3">
+                  <h3 className="font-display font-bold text-sm text-primary">
+                    Top Visitor Countries
+                  </h3>
+                  {countries.length === 0 ? (
+                    <p className="text-xs text-muted py-4">No country telemetry recorded yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {countries.map((c) => {
+                        const pct = Math.round((c.visits / totalCountryVisits) * 100);
+                        return (
+                          <div key={c.country} className="space-y-1">
+                            <div className="flex items-center justify-between text-xs font-mono-code">
+                              <span className="font-semibold text-primary">{c.country === 'XX' ? 'Local / Unknown' : c.country}</span>
+                              <span className="text-muted tabular-nums">
+                                {c.visits} ({pct}%)
+                              </span>
+                            </div>
+                            <div className="h-1.5 w-full rounded-full bg-[var(--surface-muted)] overflow-hidden">
+                              <div
+                                style={{ width: `${Math.max(4, pct)}%` }}
+                                className="h-full rounded-full bg-[var(--accent)]"
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Per-Item Performance Table */}
+              <div className="surface-card rounded-[20px] p-4 sm:p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-display font-bold text-sm text-primary">
+                      Item Views &amp; Downloads Leaderboard
+                    </h3>
+                    <p className="text-[11px] text-muted">
+                      Top 3 active items get a Popular hint badge to help curate your storefront.
+                    </p>
+                  </div>
+
+                  <div className="surface-inset inline-flex items-center p-0.5 rounded-full gap-0.5">
+                    {[
+                      { id: 'total', label: 'Top Activity' },
+                      { id: 'views', label: 'Most Viewed' },
+                      { id: 'downloads', label: 'Most Downloaded' },
+                    ].map((opt) => {
+                      const active = analyticsSort === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setAnalyticsSort(opt.id)}
+                          className={`min-h-7 px-2.5 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
+                            active
+                              ? 'bg-[var(--text-primary)] text-[var(--bg-elevated)] font-semibold'
+                              : 'text-secondary hover:text-primary'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-hairline text-[10px] font-mono-code uppercase text-muted">
+                        <th className="py-2 pr-3">Item</th>
+                        <th className="py-2 pr-3">Section</th>
+                        <th className="py-2 pr-3">Views</th>
+                        <th className="py-2 pr-3">Downloads</th>
+                        <th className="py-2 pr-3">Buy / Paid</th>
+                        <th className="py-2">Badge</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border)]">
+                      {rankedItems.map((row, idx) => (
+                        <tr key={row.id} className="align-middle">
+                          <td className="py-2.5 pr-3">
+                            <div className="flex items-center gap-1.5">
+                              {idx < 3 && row.totalActivity > 0 && (
+                                <span className="px-1.5 py-0.5 rounded-full text-[9px] font-mono-code font-semibold bg-[var(--accent-soft)] text-accent shrink-0">
+                                  #{idx + 1} Popular
+                                </span>
+                              )}
+                              <span className="font-display font-medium text-primary">
+                                {row.title}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-2.5 pr-3 font-mono-code text-[11px] text-secondary">
+                            {row.category}
+                          </td>
+                          <td className="py-2.5 pr-3 font-mono-code font-semibold text-primary tabular-nums">
+                            {row.views}
+                          </td>
+                          <td className="py-2.5 pr-3 font-mono-code font-semibold text-[var(--success)] tabular-nums">
+                            {row.downloads}
+                          </td>
+                          <td className="py-2.5 pr-3 font-mono-code text-muted tabular-nums">
+                            {row.pricingType === 'paid' ? `${row.checkouts} / ${row.paidCount}` : 'Free'}
+                          </td>
+                          <td className="py-2.5 font-mono-code text-[10px] text-muted">
+                            {row.statusBadge || '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Tab 1: Orders Ledger */}
         {tab === 'orders' && (

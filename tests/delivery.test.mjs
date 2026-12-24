@@ -13,6 +13,7 @@ import {
   isSafeR2Key,
 } from '../server/delivery.js';
 import { stripPrivateFields, upsertProductInDb } from '../server/catalogStore.js';
+import { recordAnalyticsEvent, getAnalyticsDashboard } from '../server/analyticsStore.js';
 import { extractRazorpayOrder } from '../functions/api/webhooks/razorpay.js';
 import { extractDodoOrder } from '../functions/api/webhooks/dodo.js';
 
@@ -364,4 +365,120 @@ test('upsertProductInDb blocks assigning the same PDF to a second product/sectio
     { id: 'item-a', title: 'Item A Updated', category: 'Prompt', downloadUrl: '/guides/shared.pdf' }
   );
   assert.equal(savedId, 'item-a');
+});
+
+test('analyticsStore filters bots, deduplicates daily visitors, and aggregates item views/downloads', async () => {
+  const dailyMap = new Map();
+  const itemMap = new Map();
+  const countryMap = new Map();
+  const seenSet = new Set();
+
+  const mockDb = {
+    async batch(stmts) {
+      const results = [];
+      for (const s of stmts) results.push(await s.run());
+      return results;
+    },
+    prepare(sql) {
+      let args = [];
+      return {
+        bind(...vals) {
+          args = vals;
+          return this;
+        },
+        async first() {
+          if (sql.includes('FROM analytics_daily WHERE day = ?1')) {
+            return dailyMap.get(args[0]) || null;
+          }
+          return null;
+        },
+        async all() {
+          if (sql.includes('FROM analytics_daily')) {
+            return { results: Array.from(dailyMap.values()) };
+          }
+          if (sql.includes('FROM analytics_items')) {
+            const agg = new Map();
+            for (const row of itemMap.values()) {
+              const cur = agg.get(row.item_id) || { item_id: row.item_id, views: 0, downloads: 0, checkouts: 0 };
+              cur.views += row.views;
+              cur.downloads += row.downloads;
+              cur.checkouts += row.checkouts;
+              agg.set(row.item_id, cur);
+            }
+            return { results: Array.from(agg.values()) };
+          }
+          if (sql.includes('FROM analytics_countries')) {
+            return { results: Array.from(countryMap.values()) };
+          }
+          return { results: [] };
+        },
+        async run() {
+          if (sql.startsWith('INSERT INTO analytics_seen')) {
+            const k = `${args[0]}|${args[1]}`;
+            if (seenSet.has(k)) return { meta: { changes: 0 } };
+            seenSet.add(k);
+            return { meta: { changes: 1 } };
+          }
+          if (sql.startsWith('INSERT INTO analytics_daily')) {
+            const day = args[0];
+            const row = dailyMap.get(day) || {
+              day,
+              page_views: 0,
+              unique_visitors: 0,
+              item_views: 0,
+              item_downloads: 0,
+              checkout_opens: 0,
+              reel_clicks: 0,
+            };
+            if (sql.includes('page_views')) {
+              row.page_views += 1;
+              row.unique_visitors += Number(args[1] || 0);
+            } else if (sql.includes('item_views')) {
+              row.item_views += 1;
+            } else if (sql.includes('item_downloads')) {
+              row.item_downloads += 1;
+            }
+            dailyMap.set(day, row);
+          } else if (sql.startsWith('INSERT INTO analytics_countries')) {
+            const k = `${args[0]}|${args[1]}`;
+            const cur = countryMap.get(k) || { country: args[1], visits: 0 };
+            cur.visits += 1;
+            countryMap.set(k, cur);
+          } else if (sql.startsWith('INSERT INTO analytics_items')) {
+            const k = `${args[0]}|${args[1]}`;
+            const cur = itemMap.get(k) || { item_id: args[1], views: 0, downloads: 0, checkouts: 0 };
+            if (sql.includes('views')) cur.views += 1;
+            if (sql.includes('downloads')) cur.downloads += 1;
+            itemMap.set(k, cur);
+          }
+          return { meta: { changes: 1 } };
+        },
+      };
+    },
+  };
+
+  const env = { DB: mockDb, DOWNLOAD_SIGNING_SECRET: 'test-secret' };
+  const botReq = new Request('https://opskitai.pages.dev/api/track', {
+    headers: { 'User-Agent': 'Googlebot/2.1' },
+  });
+  const botRes = await recordAnalyticsEvent(env, botReq, { event: 'page_view' });
+  assert.equal(botRes.skipped, 'bot');
+
+  const userReq = {
+    headers: new Headers({ 'User-Agent': 'Mozilla/5.0', 'CF-Connecting-IP': '1.2.3.4' }),
+    cf: { country: 'IN' },
+  };
+  await recordAnalyticsEvent(env, userReq, { event: 'page_view' });
+  await recordAnalyticsEvent(env, userReq, { event: 'page_view' });
+  await recordAnalyticsEvent(env, userReq, { event: 'item_view', itemId: 'open-ultron-guide' });
+  await recordAnalyticsEvent(env, userReq, { event: 'item_download', itemId: 'open-ultron-guide' });
+
+  const dash = await getAnalyticsDashboard(env, { range: '30d' });
+  assert.equal(dash.summary.uniqueVisitors, 1);
+  assert.equal(dash.summary.pageViews, 2);
+  assert.equal(dash.summary.itemViews, 1);
+  assert.equal(dash.summary.itemDownloads, 1);
+  assert.equal(dash.byItem['open-ultron-guide'].views, 1);
+  assert.equal(dash.byItem['open-ultron-guide'].downloads, 1);
+  assert.equal(dash.topCountries[0].country, 'IN');
 });

@@ -5,6 +5,7 @@
  */
 
 import { getCatalogData, seedDefaultsIntoDb } from '../../../server/catalogStore.js';
+import { getAnalyticsDashboard } from '../../../server/analyticsStore.js';
 import { verifyAdminRequest } from '../../../server/delivery.js';
 
 export async function onRequestGet(context) {
@@ -56,6 +57,8 @@ export async function onRequestGet(context) {
       dodoApi: Boolean(env.DODO_PAYMENTS_API_KEY),
     };
 
+    const analytics = await getAnalyticsDashboard(env, { range: '30d' });
+
     return Response.json(
       {
         actor: auth.actor,
@@ -64,6 +67,7 @@ export async function onRequestGet(context) {
         reels: catalog.reels,
         orders,
         stats,
+        analytics,
         health,
       },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
