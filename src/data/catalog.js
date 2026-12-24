@@ -38,11 +38,11 @@ export const SITE_CONFIG = {
 };
 
 export const CATEGORIES = [
-  'Project',
-  'Github',
   'Guide',
-  'Prompt',
   'Resources',
+  'Prompt',
+  'Github',
+  'Project',
 ];
 
 /**

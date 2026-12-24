@@ -23,7 +23,7 @@ const MAX_UPLOAD_BYTES = 95 * 1024 * 1024;
 const EMPTY_PRODUCT = {
   id: '',
   title: '',
-  category: 'Project',
+  category: PRODUCT_CATEGORIES[0] || 'Guide',
   pricingType: 'paid',
   priceInr: 299,
   priceUsd: 9,
