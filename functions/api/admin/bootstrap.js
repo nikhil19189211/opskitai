@@ -6,7 +6,7 @@
 
 import { getCatalogData, seedDefaultsIntoDb } from '../../../server/catalogStore.js';
 import { getAnalyticsDashboard } from '../../../server/analyticsStore.js';
-import { verifyAdminRequest, verifySameOriginRequest } from '../../../server/delivery.js';
+import { parseEmailSender, verifyAdminRequest, verifySameOriginRequest } from '../../../server/delivery.js';
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -78,7 +78,8 @@ export async function onRequestGet(context) {
           env.ADMIN_ALLOWED_EMAILS
       ),
       emailProvider: Boolean(
-        (env.BREVO_API_KEY || env.RESEND_API_KEY) && (env.EMAIL_FROM || env.SUPPORT_EMAIL)
+        (String(env.BREVO_API_KEY || '').trim() || String(env.RESEND_API_KEY || '').trim()) &&
+          parseEmailSender(env.EMAIL_FROM, env.SUPPORT_EMAIL)
       ),
       razorpay: Boolean(env.RAZORPAY_WEBHOOK_SECRET),
       razorpayApi: Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET),

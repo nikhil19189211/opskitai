@@ -252,17 +252,28 @@ export function formatMajorCurrency(amountMajor, currency = 'INR') {
   }
 }
 
+const EMAIL_ADDR_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export function parseEmailSender(rawFrom, fallbackEmail = '') {
-  const raw = String(rawFrom || fallbackEmail || '').trim();
-  if (!raw) return null;
-  const match = raw.match(/^(.*?)\s*<([^<>]+)>$/);
-  if (match) {
-    return {
-      name: match[1].trim() || 'OpsKitAI',
-      email: match[2].trim(),
-    };
+  for (const candidate of [rawFrom, fallbackEmail]) {
+    const raw = String(candidate || '').trim();
+    if (!raw) continue;
+    const match = raw.match(/^(.*?)\s*<([^<>]+)>$/);
+    if (match) {
+      const email = match[2].trim();
+      if (EMAIL_ADDR_RE.test(email)) {
+        return {
+          name: match[1].trim() || 'OpsKitAI',
+          email,
+        };
+      }
+      continue;
+    }
+    if (EMAIL_ADDR_RE.test(raw)) {
+      return { name: 'OpsKitAI', email: raw };
+    }
   }
-  return { name: 'OpsKitAI', email: raw };
+  return null;
 }
 
 export async function sendDeliveryEmail({
@@ -325,19 +336,22 @@ export async function sendDeliveryEmail({
     </div>
   `.trim();
 
+  const brevoKey = String(env?.BREVO_API_KEY || '').trim();
+  const resendKey = String(env?.RESEND_API_KEY || '').trim();
+
   // Prefer Brevo (works with a verified Gmail sender without a custom domain)
-  if (env?.BREVO_API_KEY) {
+  if (brevoKey) {
     const res = await fetchImpl('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
       headers: {
-        'api-key': env.BREVO_API_KEY,
+        'api-key': brevoKey,
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
       body: JSON.stringify({
         sender,
         to: [{ email: toEmail }],
-        ...(env.SUPPORT_EMAIL ? { replyTo: { email: env.SUPPORT_EMAIL } } : {}),
+        ...(env.SUPPORT_EMAIL ? { replyTo: { email: String(env.SUPPORT_EMAIL).trim() } } : {}),
         subject,
         htmlContent: htmlBody,
         textContent: textBody,
@@ -352,18 +366,18 @@ export async function sendDeliveryEmail({
   }
 
   // Fallback to Resend if configured with a verified custom domain
-  if (env?.RESEND_API_KEY) {
-    const fromHeader = env.EMAIL_FROM || `${sender.name} <${sender.email}>`;
+  if (resendKey) {
+    const fromHeader = String(env.EMAIL_FROM || '').trim() || `${sender.name} <${sender.email}>`;
     const res = await fetchImpl('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        Authorization: `Bearer ${resendKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
         from: fromHeader,
         to: [toEmail],
-        ...(env.SUPPORT_EMAIL ? { reply_to: env.SUPPORT_EMAIL } : {}),
+        ...(env.SUPPORT_EMAIL ? { reply_to: String(env.SUPPORT_EMAIL).trim() } : {}),
         subject,
         text: textBody,
         html: htmlBody,
@@ -378,6 +392,27 @@ export async function sendDeliveryEmail({
   }
 
   throw new Error('Missing BREVO_API_KEY or RESEND_API_KEY secret');
+}
+
+async function ensureOrdersSchema(db) {
+  if (!db || typeof db.prepare !== 'function') return;
+  try {
+    await db
+      .prepare(
+        `CREATE TABLE IF NOT EXISTS orders (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, dedupe_key TEXT UNIQUE NOT NULL,
+          order_id TEXT NOT NULL, provider TEXT NOT NULL, item_id TEXT NOT NULL,
+          item_title TEXT NOT NULL, r2_key TEXT NOT NULL, email TEXT NOT NULL,
+          currency TEXT NOT NULL, amount_minor INTEGER NOT NULL DEFAULT 0,
+          amount_label TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'paid',
+          email_sent INTEGER NOT NULL DEFAULT 0, resend_count INTEGER NOT NULL DEFAULT 0,
+          last_sent_at TEXT DEFAULT NULL, created_at TEXT NOT NULL
+        )`
+      )
+      .run();
+  } catch {
+    // Ignore when running against minimal unit-test mocks without DDL support
+  }
 }
 
 export async function fulfillPaidOrder({
@@ -407,15 +442,20 @@ export async function fulfillPaidOrder({
   }
 
   const fullDedupeKey = `${provider}:${dedupeKey}`;
+  const inFlightWindowMs = 15000;
 
   if (env?.DB) {
+    await ensureOrdersSchema(env.DB);
     const existing = await env.DB.prepare(
-      'SELECT order_id, email_sent FROM orders WHERE dedupe_key = ?1 LIMIT 1'
+      'SELECT order_id, email_sent, created_at FROM orders WHERE dedupe_key = ?1 LIMIT 1'
     )
       .bind(fullDedupeKey)
       .first();
     if (existing?.email_sent === 1) {
       return { ok: true, duplicate: true, orderId: existing.order_id };
+    }
+    if (existing && existing.created_at && Date.now() - Date.parse(existing.created_at) < inFlightWindowMs) {
+      return { ok: true, duplicate: true, inFlight: true, orderId: existing.order_id };
     }
   } else if (env?.ORDERS_KV) {
     const alreadySent = await env.ORDERS_KV.get(`order:${fullDedupeKey}`);
@@ -425,6 +465,7 @@ export async function fulfillPaidOrder({
   }
 
   const ttlHours = Math.max(1, Number(env?.DOWNLOAD_TTL_HOURS) || 72);
+  const signingSecret = String(env?.DOWNLOAD_SIGNING_SECRET || '').trim();
   const token = await createSignedDownloadToken(
     {
       itemId: resolvedProduct.id,
@@ -434,12 +475,50 @@ export async function fulfillPaidOrder({
       email: normalizedEmail,
       ttlHours,
     },
-    env?.DOWNLOAD_SIGNING_SECRET
+    signingSecret
   );
 
-  const baseOrigin = (env?.PUBLIC_SITE_URL || requestOrigin || '').replace(/\/+$/g, '');
+  const baseOrigin = (String(env?.PUBLIC_SITE_URL || '').trim() || requestOrigin || '').replace(/\/+$/g, '');
   const downloadUrl = `${baseOrigin}/api/download?token=${encodeURIComponent(token)}`;
   const nowIso = new Date().toISOString();
+
+  if (env?.DB) {
+    const claimRes = await env.DB.prepare(
+      `INSERT INTO orders (
+        dedupe_key, order_id, provider, item_id, item_title, r2_key, email,
+        currency, amount_minor, amount_label, status, email_sent, resend_count, last_sent_at, created_at
+      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'paid', 0, 0, NULL, ?11)
+      ON CONFLICT(dedupe_key) DO NOTHING`
+    )
+      .bind(
+        fullDedupeKey,
+        orderId,
+        provider,
+        resolvedProduct.id,
+        resolvedProduct.title,
+        resolvedProduct.r2Key,
+        normalizedEmail,
+        String(currency || 'INR').toUpperCase(),
+        Number(amountMinor) || 0,
+        amountLabel,
+        nowIso
+      )
+      .run();
+
+    if (claimRes?.meta?.changes === 0) {
+      const current = await env.DB.prepare(
+        'SELECT order_id, email_sent, created_at FROM orders WHERE dedupe_key = ?1 LIMIT 1'
+      )
+        .bind(fullDedupeKey)
+        .first();
+      if (current?.email_sent === 1) {
+        return { ok: true, duplicate: true, orderId: current.order_id };
+      }
+      if (current && current.created_at && Date.now() - Date.parse(current.created_at) < inFlightWindowMs) {
+        return { ok: true, duplicate: true, inFlight: true, orderId: current.order_id };
+      }
+    }
+  }
 
   await sendDeliveryEmail({
     env,
@@ -456,25 +535,9 @@ export async function fulfillPaidOrder({
 
   if (env?.DB) {
     await env.DB.prepare(
-      `INSERT INTO orders (
-        dedupe_key, order_id, provider, item_id, item_title, r2_key, email,
-        currency, amount_minor, amount_label, status, email_sent, resend_count, last_sent_at, created_at
-      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'paid', 1, 0, ?11, ?11)
-      ON CONFLICT(dedupe_key) DO UPDATE SET email_sent = 1, last_sent_at = ?11`
+      'UPDATE orders SET email_sent = 1, last_sent_at = ?1 WHERE dedupe_key = ?2'
     )
-      .bind(
-        fullDedupeKey,
-        orderId,
-        provider,
-        resolvedProduct.id,
-        resolvedProduct.title,
-        resolvedProduct.r2Key,
-        normalizedEmail,
-        String(currency || 'INR').toUpperCase(),
-        Number(amountMinor) || 0,
-        amountLabel,
-        nowIso
-      )
+      .bind(nowIso, fullDedupeKey)
       .run();
   }
 
@@ -539,10 +602,10 @@ export async function resendOrderDownload({
       email: order.email,
       ttlHours,
     },
-    env?.DOWNLOAD_SIGNING_SECRET
+    String(env?.DOWNLOAD_SIGNING_SECRET || '').trim()
   );
 
-  const baseOrigin = (env?.PUBLIC_SITE_URL || requestOrigin || '').replace(/\/+$/g, '');
+  const baseOrigin = (String(env?.PUBLIC_SITE_URL || '').trim() || requestOrigin || '').replace(/\/+$/g, '');
   const downloadUrl = `${baseOrigin}/api/download?token=${encodeURIComponent(token)}`;
   const nowIso = new Date().toISOString();
 

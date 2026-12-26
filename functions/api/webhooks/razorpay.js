@@ -18,20 +18,25 @@ export function extractRazorpayOrder(eventPayload) {
   const order = eventPayload?.payload?.order?.entity;
   const paymentLink = eventPayload?.payload?.payment_link?.entity;
 
-  const notes = {
-    ...(paymentLink?.notes || {}),
-    ...(order?.notes || {}),
-    ...(payment?.notes || {}),
-  };
+  const notes = {};
+  for (const src of [paymentLink?.notes, order?.notes, payment?.notes]) {
+    if (src && typeof src === 'object' && !Array.isArray(src)) {
+      Object.assign(notes, src);
+    }
+  }
 
   const orderId = payment?.id || order?.id || paymentLink?.id || '';
   const dedupeKey = payment?.id || orderId;
-  const email = (
-    payment?.email ||
-    order?.notes?.email ||
-    paymentLink?.customer?.email ||
-    ''
-  ).trim();
+  const email =
+    [
+      notes.email,
+      paymentLink?.customer?.email,
+      payment?.email,
+      order?.email,
+      order?.customer_details?.email,
+    ]
+      .map((value) => String(value || '').trim())
+      .find((value) => value && value.includes('@') && value.toLowerCase() !== 'void@razorpay.com') || '';
 
   const amountMinor = Number(payment?.amount ?? order?.amount_paid ?? paymentLink?.amount_paid ?? 0);
   const currency = String(payment?.currency || order?.currency || paymentLink?.currency || 'INR').toUpperCase();
@@ -57,7 +62,8 @@ export async function onRequestPost(context) {
   const { request, env } = context;
 
   try {
-    if (!env.RAZORPAY_WEBHOOK_SECRET) {
+    const webhookSecret = String(env.RAZORPAY_WEBHOOK_SECRET || '').trim();
+    if (!webhookSecret) {
       console.error(JSON.stringify({ message: 'missing RAZORPAY_WEBHOOK_SECRET' }));
       return Response.json({ error: 'Razorpay webhook secret not configured.' }, { status: 500 });
     }
@@ -65,7 +71,7 @@ export async function onRequestPost(context) {
     const signature = request.headers.get('X-Razorpay-Signature');
     const rawBody = await request.text();
 
-    if (!(await verifyRazorpaySignature(rawBody, signature, env.RAZORPAY_WEBHOOK_SECRET))) {
+    if (!(await verifyRazorpaySignature(rawBody, signature, webhookSecret))) {
       console.error(JSON.stringify({ message: 'invalid razorpay signature' }));
       return Response.json({ error: 'Invalid webhook signature.' }, { status: 401 });
     }

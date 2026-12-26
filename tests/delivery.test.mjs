@@ -6,6 +6,7 @@ import {
   verifyRazorpaySignature,
   verifyDodoWebhookSignature,
   validatePaidAmount,
+  parseEmailSender,
   fulfillPaidOrder,
   resendOrderDownload,
   createAdminSessionToken,
@@ -741,4 +742,146 @@ test('URL sanitization blocks protocol-relative URLs and catalogStore rejects un
   await deleteProductInDb({ DB: mockDb }, 'open-ultron-guide');
   const catalogAfterDelete = await getCatalogData({ DB: mockDb });
   assert.equal(catalogAfterDelete.items.some((i) => i.id === 'open-ultron-guide'), false);
+});
+
+test('Razorpay webhook extraction skips void@razorpay.com, parseEmailSender validates @, and failed email keeps D1 order for retry/resend', async () => {
+  const rzp = extractRazorpayOrder({
+    event: 'payment.captured',
+    payload: {
+      payment: {
+        entity: {
+          id: 'pay_upi_1',
+          amount: 49900,
+          currency: 'INR',
+          email: 'void@razorpay.com',
+          notes: { itemId: 'college-rag-kit', email: 'Student@College.edu' },
+        },
+      },
+      order: {
+        entity: {
+          id: 'order_1',
+          notes: [],
+        },
+      },
+    },
+  });
+  assert.equal(rzp.email, 'Student@College.edu');
+  assert.equal(rzp.itemHints.itemId, 'college-rag-kit');
+
+  assert.equal(parseEmailSender('', '@opskitai'), null);
+  assert.deepEqual(parseEmailSender('OpsKitAI <sender@opskitai.dev>', '@opskitai'), {
+    name: 'OpsKitAI',
+    email: 'sender@opskitai.dev',
+  });
+
+  const rows = [];
+  const db = {
+    prepare(sql) {
+      let args = [];
+      return {
+        bind(...vals) {
+          args = vals;
+          return this;
+        },
+        async first() {
+          if (sql.includes('WHERE dedupe_key')) {
+            return rows.find((r) => r.dedupe_key === args[0]) || null;
+          }
+          if (sql.includes('WHERE order_id = ?1')) {
+            return rows.find((r) => r.order_id === args[0]) || null;
+          }
+          return null;
+        },
+        async run() {
+          if (sql.startsWith('INSERT INTO orders')) {
+            const existing = rows.find((r) => r.dedupe_key === args[0]);
+            if (existing) return { success: true, meta: { changes: 0 } };
+            rows.push({
+              id: rows.length + 1,
+              dedupe_key: args[0],
+              order_id: args[1],
+              provider: args[2],
+              item_id: args[3],
+              item_title: args[4],
+              r2_key: args[5],
+              email: args[6],
+              currency: args[7],
+              amount_minor: args[8],
+              amount_label: args[9],
+              email_sent: 0,
+              resend_count: 0,
+              last_sent_at: null,
+              created_at: args[10],
+            });
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (sql.startsWith('UPDATE orders SET email_sent = 1')) {
+            const row = rows.find((r) => r.dedupe_key === args[1]);
+            if (row) {
+              row.email_sent = 1;
+              row.last_sent_at = args[0];
+            }
+          } else if (sql.startsWith('UPDATE orders SET resend_count')) {
+            const row = rows.find((r) => r.id === args[1]);
+            if (row) {
+              row.resend_count += 1;
+              row.email_sent = 1;
+              row.last_sent_at = args[0];
+            }
+          }
+          return { success: true, meta: { changes: 1 } };
+        },
+      };
+    },
+  };
+
+  const product = {
+    id: 'college-rag-kit',
+    title: 'College RAG Kit',
+    pricingType: 'paid',
+    priceInr: 499,
+    archiveName: 'college-rag-kit.zip',
+    r2Key: 'projects/college-rag-kit.zip',
+  };
+
+  const env = {
+    DB: db,
+    DOWNLOAD_SIGNING_SECRET: 'signing-secret-test',
+    BREVO_API_KEY: 'xkeysib-test',
+    EMAIL_FROM: 'OpsKitAI <sender@opskitai.dev>',
+  };
+
+  await assert.rejects(
+    fulfillPaidOrder({
+      env,
+      provider: 'razorpay',
+      dedupeKey: 'pay_upi_1',
+      orderId: 'pay_upi_1',
+      email: rzp.email,
+      currency: 'INR',
+      amountMinor: 49900,
+      amountLabel: '₹499',
+      resolvedProduct: product,
+      requestOrigin: 'https://opskitai.pages.dev',
+      fetchImpl: async () => new Response('sender rejected', { status: 400 }),
+    }),
+    /Brevo API error \(400\)/
+  );
+
+  // Paid order is persisted in D1 with email_sent = 0 so Admin Orders & Resend work
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].email_sent, 0);
+  assert.equal(rows[0].email, 'student@college.edu');
+
+  // Resend succeeds and flips email_sent to 1
+  const resent = await resendOrderDownload({
+    env,
+    orderId: 'pay_upi_1',
+    requireEmailMatch: false,
+    requestOrigin: 'https://opskitai.pages.dev',
+    fetchImpl: async () => new Response(JSON.stringify({ messageId: 'ok' }), { status: 201 }),
+  });
+  assert.equal(resent.ok, true);
+  assert.equal(rows[0].email_sent, 1);
+  assert.equal(rows[0].resend_count, 1);
 });

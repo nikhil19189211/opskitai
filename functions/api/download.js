@@ -17,12 +17,13 @@ export async function onRequestGet(context) {
       return Response.json({ error: 'Missing download token.' }, { status: 400 });
     }
 
-    if (!env.DOWNLOAD_SIGNING_SECRET) {
+    const signingSecret = String(env.DOWNLOAD_SIGNING_SECRET || '').trim();
+    if (!signingSecret) {
       console.error(JSON.stringify({ message: 'missing DOWNLOAD_SIGNING_SECRET', path: url.pathname }));
       return Response.json({ error: 'Download signer is not configured.' }, { status: 500 });
     }
 
-    const verification = await verifySignedDownloadToken(token, env.DOWNLOAD_SIGNING_SECRET);
+    const verification = await verifySignedDownloadToken(token, signingSecret);
     if (!verification.valid) {
       const expired = verification.reason === 'expired';
       return Response.json(

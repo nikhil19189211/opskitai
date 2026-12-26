@@ -35,13 +35,15 @@ export async function onRequestPost(context) {
       return Response.json({ error: 'Paid product not found.' }, { status: 404 });
     }
 
-    const origin = (env?.PUBLIC_SITE_URL || new URL(request.url).origin).replace(/\/+$/g, '');
+    const origin = (String(env?.PUBLIC_SITE_URL || '').trim() || new URL(request.url).origin).replace(/\/+$/g, '');
     const returnUrl = `${origin}/?payment=success&item=${encodeURIComponent(product.title)}`;
     const isIndia = currencyCode === 'INR';
+    const razorpayKeyId = String(env.RAZORPAY_KEY_ID || '').trim();
+    const razorpayKeySecret = String(env.RAZORPAY_KEY_SECRET || '').trim();
 
     if (isIndia) {
-      if (env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && product.priceInr > 0) {
-        const auth = btoa(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`);
+      if (razorpayKeyId && razorpayKeySecret && product.priceInr > 0) {
+        const auth = btoa(`${razorpayKeyId}:${razorpayKeySecret}`);
         const res = await fetch('https://api.razorpay.com/v1/payment_links', {
           method: 'POST',
           headers: {
