@@ -110,6 +110,14 @@ export default function AdminProductDrawer({
         errors.priceUsd = 'Global price must be 0 or greater.';
         summary.push({ id: 'prod-usd', message: errors.priceUsd });
       }
+      const cleanR2Key = String(form.r2Key || '').trim();
+      if (!cleanR2Key) {
+        errors.r2Key = 'Upload a private .pdf or .zip file (or enter Private R2 Key) for paid delivery.';
+        summary.push({ id: 'prod-r2key', message: errors.r2Key });
+      } else if (cleanR2Key.startsWith('/') || cleanR2Key.includes('..') || cleanR2Key.includes('\\') || !/^[a-zA-Z0-9._/-]+$/.test(cleanR2Key)) {
+        errors.r2Key = 'Private R2 Key must be a relative path like projects/slug/kit.zip (no spaces or leading /).';
+        summary.push({ id: 'prod-r2key', message: errors.r2Key });
+      }
     }
 
     if (!isValidUrlOrRelativePath(form.thumbnailUrl, { allowRelative: true })) {
@@ -573,13 +581,13 @@ export default function AdminProductDrawer({
                     {form.pricingType === 'paid' ? 'Private Paid Archive' : 'Free Guide File'}
                   </div>
                   <div className="text-[11px] text-secondary">
-                    {form.pricingType === 'paid' ? 'ZIP archive -> private R2' : 'PDF or ZIP -> public R2'}
+                    {form.pricingType === 'paid' ? 'PDF or ZIP -> private R2' : 'PDF or ZIP -> public R2'}
                   </div>
                 </div>
                 <input
                   ref={assetInputRef}
                   type="file"
-                  accept={form.pricingType === 'paid' ? '.zip,application/zip' : '.pdf,.zip,application/pdf,application/zip'}
+                  accept=".pdf,.zip,application/pdf,application/zip"
                   className="sr-only"
                   tabIndex={-1}
                   onChange={(e) => {
@@ -627,11 +635,13 @@ export default function AdminProductDrawer({
                     type="text"
                     value={form.r2Key}
                     onChange={(e) => updateField('r2Key', e.target.value)}
-                    placeholder="projects/smart-campus-ai/kit.zip"
+                    aria-invalid={Boolean(fieldErrors.r2Key)}
+                    aria-describedby={fieldErrors.r2Key ? 'prod-r2key-err' : undefined}
+                    placeholder="projects/smart-campus-ai/guide.pdf or kit.zip"
                     className="admin-input w-full h-9 px-2.5 rounded-lg font-mono-code text-xs"
                   />
                   {fieldErrors.r2Key && (
-                    <p className="mt-1 text-xs text-[var(--admin-danger-text)]">{fieldErrors.r2Key}</p>
+                    <p id="prod-r2key-err" className="mt-1 text-xs text-[var(--admin-danger-text)]">{fieldErrors.r2Key}</p>
                   )}
                 </div>
               ) : (

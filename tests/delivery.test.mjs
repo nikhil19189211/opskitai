@@ -652,6 +652,16 @@ test('upload validation blocks SVG/HTML, verifies magic bytes, enforces bounded 
   const spoofedSvgBytes = encoder.encode('<svg onload="alert(1)"></svg>');
   assert.equal(verifyUploadMagicBytes(spoofedSvgBytes, pngTarget.rule), false);
 
+  const privatePdfTarget = validateUploadTarget({
+    scope: 'private',
+    itemId: 'paid-guide',
+    rawName: 'playbook guide.pdf',
+  });
+  assert.equal(privatePdfTarget.ok, true);
+  assert.equal(privatePdfTarget.key, 'projects/paid-guide/playbook-guide.pdf');
+  assert.equal(verifyUploadMagicBytes(encoder.encode('%PDF-1.7\n'), privatePdfTarget.rule), true);
+  assert.equal(verifyUploadMagicBytes(encoder.encode('not-a-pdf'), privatePdfTarget.rule), false);
+
   const oversizedReq = new Request('https://opskitai.pages.dev/api/admin/upload?size=10', {
     method: 'POST',
     body: new Uint8Array(64),

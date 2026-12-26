@@ -120,6 +120,14 @@ export default function CheckoutModal({ item, currencyCode, onClose, onNotify })
         onNotify?.(`Preview order created for ${trimmed}`);
         return;
       }
+      if (contentType.includes('application/json')) {
+        const errData = await res.json().catch(() => null);
+        if (errData?.error) {
+          setEmailError(errData.error);
+          setStep('pay');
+          return;
+        }
+      }
     } catch {
       // Fallback cleanly to static/preview flow in local Vite dev
     }

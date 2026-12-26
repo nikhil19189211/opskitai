@@ -58,7 +58,10 @@ export async function onRequestGet(context) {
     const headers = new Headers();
     object.writeHttpMetadata(headers);
     headers.set('etag', object.httpEtag);
-    headers.set('Content-Type', headers.get('Content-Type') || 'application/zip');
+    const defaultType = String(payload.r2Key || payload.archiveName || '').toLowerCase().endsWith('.pdf')
+      ? 'application/pdf'
+      : 'application/zip';
+    headers.set('Content-Type', headers.get('Content-Type') || defaultType);
     headers.set(
       'Content-Disposition',
       `attachment; filename="${sanitizeFilename(payload.archiveName)}"`

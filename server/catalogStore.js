@@ -219,8 +219,12 @@ export async function getCatalogData(env, { includePrivate = false, includeUnpub
 
 export async function getPrivateProductById(env, itemId, hints = {}) {
   const cleanId = String(itemId || '').trim();
+  const cleanTitle = String(hints.title || '').trim().toLowerCase();
   const { items } = await getCatalogData(env, { includePrivate: true, includeUnpublished: true });
-  const matched = cleanId ? items.find((i) => i.id === cleanId) : null;
+  let matched = cleanId ? items.find((i) => i.id === cleanId) : null;
+  if (!matched && cleanTitle) {
+    matched = items.find((i) => String(i.title || '').trim().toLowerCase() === cleanTitle) || null;
+  }
 
   const r2Key = String(matched?.r2Key || hints.r2Key || '').trim();
   if (!matched && !isSafeR2Key(r2Key)) return null;

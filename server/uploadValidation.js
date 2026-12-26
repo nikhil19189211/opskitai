@@ -34,9 +34,13 @@ function isMp4Bytes(bytes) {
   );
 }
 
+const ZIP_RULE = { contentType: 'application/zip', verify: (b) => hasPrefix(b, [0x50, 0x4b]) };
+const PDF_RULE = { contentType: 'application/pdf', verify: (b) => hasPrefix(b, [0x25, 0x50, 0x44, 0x46, 0x2d]) };
+
 const UPLOAD_RULES = {
   private: {
-    zip: { contentType: 'application/zip', verify: (b) => hasPrefix(b, [0x50, 0x4b]) },
+    zip: ZIP_RULE,
+    pdf: PDF_RULE,
   },
   thumbnails: {
     png: { contentType: 'image/png', verify: (b) => hasPrefix(b, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) },
@@ -53,8 +57,8 @@ const UPLOAD_RULES = {
     webp: { contentType: 'image/webp', verify: isWebpBytes },
   },
   guides: {
-    pdf: { contentType: 'application/pdf', verify: (b) => hasPrefix(b, [0x25, 0x50, 0x44, 0x46, 0x2d]) },
-    zip: { contentType: 'application/zip', verify: (b) => hasPrefix(b, [0x50, 0x4b]) },
+    pdf: PDF_RULE,
+    zip: ZIP_RULE,
   },
 };
 

@@ -7,6 +7,7 @@
  */
 
 import { getPrivateProductById } from '../../server/catalogStore.js';
+import { isSafeR2Key } from '../../server/delivery.js';
 
 function randomPreviewOrderId() {
   const bytes = new Uint8Array(4);
@@ -43,6 +44,12 @@ export async function onRequestPost(context) {
 
     if (isIndia) {
       if (razorpayKeyId && razorpayKeySecret && product.priceInr > 0) {
+        if (!isSafeR2Key(product.r2Key)) {
+          return Response.json(
+            { error: 'Download file not configured for this product yet. Upload the private .pdf or .zip in /admin.' },
+            { status: 400 }
+          );
+        }
         const auth = btoa(`${razorpayKeyId}:${razorpayKeySecret}`);
         const res = await fetch('https://api.razorpay.com/v1/payment_links', {
           method: 'POST',
@@ -98,6 +105,12 @@ export async function onRequestPost(context) {
       }
     } else {
       if (env.DODO_PAYMENTS_API_KEY && product.dodoProductId) {
+        if (!isSafeR2Key(product.r2Key)) {
+          return Response.json(
+            { error: 'Download file not configured for this product yet. Upload the private .pdf or .zip in /admin.' },
+            { status: 400 }
+          );
+        }
         const base =
           env.DODO_PAYMENTS_ENV === 'live_mode'
             ? 'https://live.dodopayments.com'
