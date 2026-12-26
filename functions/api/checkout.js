@@ -79,14 +79,20 @@ export async function onRequestPost(context) {
       }
 
       if (product.razorpayUrl) {
-        const url = new URL(product.razorpayUrl);
-        url.searchParams.set('email', email);
-        url.searchParams.set('item_id', product.id);
-        return Response.json({
-          mode: 'link',
-          provider: 'razorpay',
-          checkoutUrl: url.toString(),
-        });
+        try {
+          const url = new URL(product.razorpayUrl);
+          if (url.protocol === 'https:' || url.protocol === 'http:') {
+            url.searchParams.set('email', email);
+            url.searchParams.set('item_id', product.id);
+            return Response.json({
+              mode: 'link',
+              provider: 'razorpay',
+              checkoutUrl: url.toString(),
+            });
+          }
+        } catch {
+          // Ignore malformed fallback URL
+        }
       }
     } else {
       if (env.DODO_PAYMENTS_API_KEY && product.dodoProductId) {

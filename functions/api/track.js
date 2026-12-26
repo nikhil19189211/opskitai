@@ -11,7 +11,7 @@ export async function onRequestPost(context) {
   try {
     const referer = request.headers.get('Referer') || '';
     if (referer.includes('/admin')) {
-      return Response.json({ ok: true, skipped: 'admin' });
+      return Response.json({ ok: true, skipped: 'admin' }, { headers: { 'Cache-Control': 'no-store' } });
     }
 
     const raw = await request.text();
@@ -20,6 +20,9 @@ export async function onRequestPost(context) {
     }
 
     const body = JSON.parse(raw);
+    if (body?.isAdmin) {
+      return Response.json({ ok: true, skipped: 'admin' }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     const result = await recordAnalyticsEvent(env, request, body);
     return Response.json({ ok: true, ...result }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {

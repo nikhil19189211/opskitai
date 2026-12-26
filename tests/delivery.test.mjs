@@ -10,9 +10,28 @@ import {
   resendOrderDownload,
   createAdminSessionToken,
   verifyAdminSessionToken,
+  verifyAdminRequest,
+  issueAdminSessionForLogin,
+  revokeAdminSession,
+  resolveAdminSigningSecret,
+  verifySameOriginRequest,
+  checkAdminLoginRateLimit,
+  recordAdminLoginFailure,
+  clearAdminLoginFailures,
   isSafeR2Key,
 } from '../server/delivery.js';
-import { stripPrivateFields, upsertProductInDb } from '../server/catalogStore.js';
+import {
+  stripPrivateFields,
+  upsertProductInDb,
+  deleteProductInDb,
+  getCatalogData,
+} from '../server/catalogStore.js';
+import {
+  validateUploadTarget,
+  verifyUploadMagicBytes,
+  readBoundedBody,
+} from '../server/uploadValidation.js';
+import { getSafeExternalUrl } from '../src/utils/url.js';
 import { recordAnalyticsEvent, getAnalyticsDashboard } from '../server/analyticsStore.js';
 import { extractRazorpayOrder } from '../functions/api/webhooks/razorpay.js';
 import { extractDodoOrder } from '../functions/api/webhooks/dodo.js';
@@ -481,4 +500,245 @@ test('analyticsStore filters bots, deduplicates daily visitors, and aggregates i
   assert.equal(dash.byItem['open-ultron-guide'].views, 1);
   assert.equal(dash.byItem['open-ultron-guide'].downloads, 1);
   assert.equal(dash.topCountries[0].country, 'IN');
+});
+
+test('verifyAdminRequest rejects unsigned Cf-Access-Authenticated-User-Email header spoofing', async () => {
+  const spoofReq = new Request('https://opskitai.pages.dev/api/admin/bootstrap', {
+    headers: {
+      'Cf-Access-Authenticated-User-Email': 'attacker@evil.example',
+    },
+  });
+  const res = await verifyAdminRequest(spoofReq, {
+    ADMIN_PASSWORD: 'strong-owner-password',
+    DOWNLOAD_SIGNING_SECRET: 'download-secret-test',
+  });
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'unauthorized');
+});
+
+test('admin login token binds to password version, domain-separates secret, and revokes on logout', async () => {
+  const revocations = new Map();
+  const mockDb = {
+    async batch(stmts) {
+      for (const s of stmts) await s.run();
+      return [];
+    },
+    prepare(sql) {
+      let args = [];
+      return {
+        bind(...vals) {
+          args = vals;
+          return this;
+        },
+        async first() {
+          if (sql.includes('FROM admin_revocations WHERE jti = ?1')) {
+            return revocations.has(args[0]) ? { exp: revocations.get(args[0]) } : null;
+          }
+          return null;
+        },
+        async run() {
+          if (sql.startsWith('INSERT INTO admin_revocations')) {
+            revocations.set(args[0], args[1]);
+          } else if (sql.startsWith('DELETE FROM admin_revocations')) {
+            for (const [k, exp] of revocations.entries()) {
+              if (exp <= args[0]) revocations.delete(k);
+            }
+          }
+          return { success: true };
+        },
+      };
+    },
+  };
+
+  const env = {
+    DB: mockDb,
+    ADMIN_PASSWORD: 'initial-password',
+    DOWNLOAD_SIGNING_SECRET: 'shared-download-secret',
+  };
+
+  const derivedKey = await resolveAdminSigningSecret(env);
+  assert.notEqual(derivedKey, env.DOWNLOAD_SIGNING_SECRET);
+
+  const token = await issueAdminSessionForLogin(env);
+  const authedReq = new Request('https://opskitai.pages.dev/api/admin/bootstrap', {
+    headers: { Cookie: `opskitai_admin=${encodeURIComponent(token)}` },
+  });
+  assert.equal((await verifyAdminRequest(authedReq, env)).ok, true);
+
+  // Rotating ADMIN_PASSWORD immediately invalidates previously issued tokens
+  const rotatedEnv = { ...env, ADMIN_PASSWORD: 'new-rotated-password' };
+  assert.equal((await verifyAdminRequest(authedReq, rotatedEnv)).ok, false);
+
+  // Logout revocation blocks token reuse
+  await revokeAdminSession(env, token);
+  const afterLogout = await verifyAdminRequest(authedReq, env);
+  assert.equal(afterLogout.ok, false);
+  assert.equal(afterLogout.reason, 'revoked');
+});
+
+test('verifySameOriginRequest and login rate limiter enforce CSRF and brute-force limits', async () => {
+  const sameOriginReq = new Request('https://opskitai.pages.dev/api/admin/products', {
+    method: 'POST',
+    headers: { Origin: 'https://opskitai.pages.dev' },
+  });
+  assert.equal(verifySameOriginRequest(sameOriginReq, {}), true);
+
+  const siblingOriginReq = new Request('https://opskitai.pages.dev/api/admin/products', {
+    method: 'POST',
+    headers: { Origin: 'https://evil-sub.pages.dev' },
+  });
+  assert.equal(verifySameOriginRequest(siblingOriginReq, {}), false);
+
+  const noOriginReq = new Request('https://opskitai.pages.dev/api/admin/products', {
+    method: 'POST',
+  });
+  assert.equal(verifySameOriginRequest(noOriginReq, {}), false);
+
+  const kvStore = new Map();
+  const mockKv = {
+    async get(k) {
+      return kvStore.get(k) || null;
+    },
+    async put(k, v) {
+      kvStore.set(k, v);
+    },
+    async delete(k) {
+      kvStore.delete(k);
+    },
+  };
+
+  const env = { ORDERS_KV: mockKv, ADMIN_SECRET: 'admin-rate-limit-secret' };
+  const loginReq = new Request('https://opskitai.pages.dev/api/admin/auth', {
+    method: 'POST',
+    headers: { 'CF-Connecting-IP': '203.0.113.5' },
+  });
+
+  const now = 1700000000;
+  for (let i = 0; i < 5; i += 1) {
+    const check = await checkAdminLoginRateLimit(loginReq, env, now);
+    assert.equal(check.allowed, true);
+    await recordAdminLoginFailure(env, check.ipHash, now);
+  }
+  const locked = await checkAdminLoginRateLimit(loginReq, env, now + 10);
+  assert.equal(locked.allowed, false);
+  assert.ok(locked.retryAfterSec > 0);
+
+  await clearAdminLoginFailures(env, locked.ipHash);
+  assert.equal((await checkAdminLoginRateLimit(loginReq, env, now + 10)).allowed, true);
+});
+
+test('upload validation blocks SVG/HTML, verifies magic bytes, enforces bounded body, and namespaces public assets', async () => {
+  const svgCheck = validateUploadTarget({
+    scope: 'public',
+    folder: 'thumbnails',
+    itemId: 'rag-kit',
+    rawName: 'evil.svg',
+  });
+  assert.equal(svgCheck.ok, false);
+
+  const pngTarget = validateUploadTarget({
+    scope: 'public',
+    folder: 'thumbnails',
+    itemId: 'rag-kit',
+    rawName: 'cover photo.png',
+  });
+  assert.equal(pngTarget.ok, true);
+  assert.equal(pngTarget.key, 'public/thumbnails/rag-kit/cover-photo.png');
+
+  const validPngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+  assert.equal(verifyUploadMagicBytes(validPngBytes, pngTarget.rule), true);
+
+  const spoofedSvgBytes = encoder.encode('<svg onload="alert(1)"></svg>');
+  assert.equal(verifyUploadMagicBytes(spoofedSvgBytes, pngTarget.rule), false);
+
+  const oversizedReq = new Request('https://opskitai.pages.dev/api/admin/upload?size=10', {
+    method: 'POST',
+    body: new Uint8Array(64),
+  });
+  await assert.rejects(readBoundedBody(oversizedReq, 32), (err) => err.status === 413);
+});
+
+test('URL sanitization blocks protocol-relative URLs and catalogStore rejects unsafe URLs / NaN and hides deleted static items', async () => {
+  assert.equal(getSafeExternalUrl('//evil.example.com/phish.pdf'), null);
+  assert.equal(getSafeExternalUrl('/\\evil.example.com'), null);
+  assert.equal(getSafeExternalUrl('/guides/safe.pdf'), '/guides/safe.pdf');
+
+  const dbProducts = new Map();
+  const mockDb = {
+    async batch() {
+      return [];
+    },
+    prepare(sql) {
+      let args = [];
+      return {
+        bind(...vals) {
+          args = vals;
+          return this;
+        },
+        async first() {
+          if (sql.includes('SELECT id, deleted FROM products WHERE id = ?1')) {
+            return dbProducts.get(args[0]) || null;
+          }
+          if (sql.includes('WHERE download_url = ?1')) {
+            return null;
+          }
+          return null;
+        },
+        async all() {
+          if (sql.includes('FROM products')) {
+            return { results: Array.from(dbProducts.values()) };
+          }
+          return { results: [] };
+        },
+        async run() {
+          if (sql.includes('deleted, created_at, modified_at')) {
+            dbProducts.set(args[0], {
+              id: args[0],
+              title: args[1],
+              category: args[2],
+              pricing_type: args[3],
+              published: 0,
+              deleted: 1,
+            });
+          } else if (sql.startsWith('INSERT INTO products')) {
+            dbProducts.set(args[0], {
+              id: args[0],
+              title: args[1],
+              category: args[2],
+              pricing_type: args[3],
+              price_inr: args[4],
+              price_usd: args[5],
+              published: args[29],
+              deleted: 0,
+              download_url: args[24],
+            });
+          } else if (sql.startsWith('DELETE FROM products')) {
+            dbProducts.delete(args[0]);
+          }
+          return { success: true };
+        },
+      };
+    },
+  };
+
+  await assert.rejects(
+    upsertProductInDb({ DB: mockDb }, { id: 'bad-url', title: 'Bad', downloadUrl: 'javascript:alert(1)' }),
+    (err) => err.status === 400
+  );
+
+  await assert.rejects(
+    upsertProductInDb({ DB: mockDb }, { id: 'bad-num', title: 'Bad Num', priceInr: 'not-a-number' }),
+    (err) => err.status === 400
+  );
+
+  await upsertProductInDb({ DB: mockDb }, { id: 'custom-kit', title: 'Custom Kit' }, { mode: 'create' });
+  await assert.rejects(
+    upsertProductInDb({ DB: mockDb }, { id: 'custom-kit', title: 'Overwrite Attempt' }, { mode: 'create' }),
+    (err) => err.status === 409
+  );
+
+  // Deleting a static catalog item creates a tombstone that hides it from getCatalogData
+  await deleteProductInDb({ DB: mockDb }, 'open-ultron-guide');
+  const catalogAfterDelete = await getCatalogData({ DB: mockDb });
+  assert.equal(catalogAfterDelete.items.some((i) => i.id === 'open-ultron-guide'), false);
 });

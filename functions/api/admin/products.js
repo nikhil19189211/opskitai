@@ -1,49 +1,74 @@
 /**
  * Cloudflare Pages Function: /api/admin/products
  * POST   -> create or update product in D1
- * DELETE -> delete product by `?id=...`
+ * DELETE -> delete product (or tombstone static seed) by `?id=...`
  */
 
-import { upsertProductInDb } from '../../../server/catalogStore.js';
-import { verifyAdminRequest } from '../../../server/delivery.js';
+import { deleteProductInDb, upsertProductInDb } from '../../../server/catalogStore.js';
+import { verifyAdminRequest, verifySameOriginRequest } from '../../../server/delivery.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
+  if (!verifySameOriginRequest(request, env)) {
+    return Response.json(
+      { error: 'Cross-origin request rejected.' },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
   const auth = await verifyAdminRequest(request, env);
-  if (!auth.ok) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!auth.ok) {
+    return Response.json({ error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+  }
 
   try {
     const body = await request.json();
     if (!body?.title || !body?.id) {
-      return Response.json({ error: 'Product id and title are required.' }, { status: 400 });
+      return Response.json(
+        { error: 'Product id and title are required.' },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } }
+      );
     }
-    const id = await upsertProductInDb(env, body);
-    return Response.json({ ok: true, id });
+    const mode = body?.mode === 'create' ? 'create' : 'upsert';
+    const id = await upsertProductInDb(env, body, { mode });
+    return Response.json({ ok: true, id }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error(JSON.stringify({ message: 'admin product save failed', error: String(error) }));
     const status = Number.isInteger(error?.status) ? error.status : 500;
     return Response.json(
       { error: error instanceof Error ? error.message : 'Failed to save product.' },
-      { status }
+      { status, headers: { 'Cache-Control': 'no-store' } }
     );
   }
 }
 
 export async function onRequestDelete(context) {
   const { request, env } = context;
+  if (!verifySameOriginRequest(request, env)) {
+    return Response.json(
+      { error: 'Cross-origin request rejected.' },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
   const auth = await verifyAdminRequest(request, env);
-  if (!auth.ok) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!auth.ok) {
+    return Response.json({ error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+  }
 
   try {
-    if (!env.DB) return Response.json({ error: 'D1 DB binding missing.' }, { status: 503 });
+    if (!env.DB) {
+      return Response.json({ error: 'D1 DB binding missing.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+    }
     const url = new URL(request.url);
-    const id = String(url.searchParams.get('id') || '').trim();
-    if (!id) return Response.json({ error: 'Missing id.' }, { status: 400 });
-
-    await env.DB.prepare('DELETE FROM products WHERE id = ?1').bind(id).run();
-    return Response.json({ ok: true, id });
+    const id = await deleteProductInDb(env, url.searchParams.get('id'));
+    return Response.json({ ok: true, id }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error(JSON.stringify({ message: 'admin product delete failed', error: String(error) }));
-    return Response.json({ error: 'Failed to delete product.' }, { status: 500 });
+    const status = Number.isInteger(error?.status) ? error.status : 500;
+    return Response.json(
+      { error: error instanceof Error ? error.message : 'Failed to delete product.' },
+      { status, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 }

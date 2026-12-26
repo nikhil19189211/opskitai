@@ -302,6 +302,47 @@ export default function App() {
     setActiveCardIdx(clamped);
   }, []);
 
+  const handleBotNavigate = useCallback(
+    (action) => {
+      if (!action) return;
+      if (action.type === 'reels') {
+        document.getElementById('reelStripSection')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      if (action.type === 'reset') {
+        setPriceFilter('all');
+        setOnlyLatest(false);
+        setSearchQuery('');
+        return;
+      }
+      if (action.type === 'filter') {
+        if (action.category) setActiveCategory(action.category);
+        if (action.priceFilter !== undefined) setPriceFilter(action.priceFilter);
+        if (action.onlyLatest !== undefined) setOnlyLatest(Boolean(action.onlyLatest));
+        if (action.searchQuery !== undefined) setSearchQuery(action.searchQuery);
+        document.getElementById('projectsSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      if (action.type === 'item' && action.item) {
+        const target = action.item;
+        const safePdf = target.pricingType === 'free' ? getSafeExternalUrl(target.downloadUrl) : null;
+        if (safePdf) {
+          trackItemView(target.id);
+          window.open(safePdf, '_blank', 'noopener,noreferrer');
+          showToast(`Opening ${target.title}`);
+        }
+        setActiveCategory(target.category);
+        setPriceFilter('all');
+        setOnlyLatest(false);
+        setSearchQuery('');
+        setTimeout(() => {
+          document.getElementById(`item-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 80);
+      }
+    },
+    [showToast]
+  );
+
   const handlePickRandomFromSection = useCallback(() => {
     const pool = filteredItems.length ? filteredItems : categoryItems;
     if (!pool.length) return;
@@ -468,26 +509,28 @@ export default function App() {
 
   return (
     <div className="min-h-dvh flex flex-col">
-      <Header
-        currencyState={currencyState}
-        onSelectCurrency={handleSelectCurrency}
-        onResetAutoCurrency={handleResetAutoCurrency}
-        onFocusSearch={() => {
-          navigateHome();
-          setTimeout(() => {
-            document.getElementById('projectsSection')?.scrollIntoView({ behavior: 'smooth' });
-            searchInputRef.current?.focus();
-          }, 80);
-        }}
-        onResetFilters={() => {
-          navigateHome();
-          handleSelectCategory(CATEGORIES[0]);
-          resetFilters();
-        }}
-      />
+      {!isAdminRoute && (
+        <Header
+          currencyState={currencyState}
+          onSelectCurrency={handleSelectCurrency}
+          onResetAutoCurrency={handleResetAutoCurrency}
+          onFocusSearch={() => {
+            navigateHome();
+            setTimeout(() => {
+              document.getElementById('projectsSection')?.scrollIntoView({ behavior: 'smooth' });
+              searchInputRef.current?.focus();
+            }, 80);
+          }}
+          onResetFilters={() => {
+            navigateHome();
+            handleSelectCategory(CATEGORIES[0]);
+            resetFilters();
+          }}
+        />
+      )}
 
       <main className="flex-1">
-        {paymentBanner && (
+        {!isAdminRoute && paymentBanner && (
           <div className="pt-4 px-4 sm:px-6 lg:px-8">
             <div className="max-w-[1260px] mx-auto surface-card rounded-2xl px-4 py-3 flex items-center justify-between gap-3 border border-[var(--success)]/30 bg-[var(--success-soft)]/50">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -545,9 +588,12 @@ export default function App() {
               <Suspense fallback={null}>
                 <CatalogBot
                   containerRef={catalogSectionRef}
+                  catalogItems={catalogItems}
                   activeCategory={activeCategory}
                   itemCount={filteredItems.length}
+                  hasActiveFilters={hasActiveFilters}
                   onPickRandomItem={handlePickRandomFromSection}
+                  onGuideNavigate={handleBotNavigate}
                 />
               </Suspense>
               <div className="max-w-[1260px] mx-auto">
@@ -795,7 +841,7 @@ export default function App() {
         )}
       </main>
 
-      <Footer />
+      {!isAdminRoute && <Footer />}
 
       {checkoutModalItem && (
         <Suspense fallback={null}>

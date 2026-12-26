@@ -1,48 +1,74 @@
 /**
  * Cloudflare Pages Function: /api/admin/reels
  * POST   -> create or update showcase reel in D1
- * DELETE -> delete reel by `?id=...`
+ * DELETE -> delete reel (or tombstone static seed) by `?id=...`
  */
 
-import { upsertReelInDb } from '../../../server/catalogStore.js';
-import { verifyAdminRequest } from '../../../server/delivery.js';
+import { deleteReelInDb, upsertReelInDb } from '../../../server/catalogStore.js';
+import { verifyAdminRequest, verifySameOriginRequest } from '../../../server/delivery.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
+  if (!verifySameOriginRequest(request, env)) {
+    return Response.json(
+      { error: 'Cross-origin request rejected.' },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
   const auth = await verifyAdminRequest(request, env);
-  if (!auth.ok) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!auth.ok) {
+    return Response.json({ error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+  }
 
   try {
     const body = await request.json();
     if (!body?.id || !body?.title) {
-      return Response.json({ error: 'Reel id and title are required.' }, { status: 400 });
+      return Response.json(
+        { error: 'Reel id and title are required.' },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } }
+      );
     }
-    const id = await upsertReelInDb(env, body);
-    return Response.json({ ok: true, id });
+    const mode = body?.mode === 'create' ? 'create' : 'upsert';
+    const id = await upsertReelInDb(env, body, { mode });
+    return Response.json({ ok: true, id }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error(JSON.stringify({ message: 'admin reel save failed', error: String(error) }));
+    const status = Number.isInteger(error?.status) ? error.status : 500;
     return Response.json(
       { error: error instanceof Error ? error.message : 'Failed to save reel.' },
-      { status: 500 }
+      { status, headers: { 'Cache-Control': 'no-store' } }
     );
   }
 }
 
 export async function onRequestDelete(context) {
   const { request, env } = context;
+  if (!verifySameOriginRequest(request, env)) {
+    return Response.json(
+      { error: 'Cross-origin request rejected.' },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
   const auth = await verifyAdminRequest(request, env);
-  if (!auth.ok) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!auth.ok) {
+    return Response.json({ error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+  }
 
   try {
-    if (!env.DB) return Response.json({ error: 'D1 DB binding missing.' }, { status: 503 });
+    if (!env.DB) {
+      return Response.json({ error: 'D1 DB binding missing.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+    }
     const url = new URL(request.url);
-    const id = String(url.searchParams.get('id') || '').trim();
-    if (!id) return Response.json({ error: 'Missing id.' }, { status: 400 });
-
-    await env.DB.prepare('DELETE FROM reels WHERE id = ?1').bind(id).run();
-    return Response.json({ ok: true, id });
+    const id = await deleteReelInDb(env, url.searchParams.get('id'));
+    return Response.json({ ok: true, id }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error(JSON.stringify({ message: 'admin reel delete failed', error: String(error) }));
-    return Response.json({ error: 'Failed to delete reel.' }, { status: 500 });
+    const status = Number.isInteger(error?.status) ? error.status : 500;
+    return Response.json(
+      { error: error instanceof Error ? error.message : 'Failed to delete reel.' },
+      { status, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 }

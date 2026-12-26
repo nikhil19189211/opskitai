@@ -573,15 +573,61 @@ export async function resendOrderDownload({
  * ============================================================================ */
 
 const ADMIN_COOKIE_NAME = 'opskitai_admin';
+const ADMIN_MAX_LOGIN_FAILURES = 5;
+const ADMIN_LOGIN_WINDOW_SEC = 900;
+const jwksCache = new Map();
 
 export function getAdminSigningSecret(env) {
   return env?.ADMIN_SECRET || env?.DOWNLOAD_SIGNING_SECRET || '';
 }
 
-export async function createAdminSessionToken(secret, { ttlHours = 12, nowSec = Math.floor(Date.now() / 1000) } = {}) {
+export async function resolveAdminSigningSecret(env) {
+  if (env?.ADMIN_SECRET) return String(env.ADMIN_SECRET);
+  if (env?.DOWNLOAD_SIGNING_SECRET) {
+    return toHex(await hmacSha256(env.DOWNLOAD_SIGNING_SECRET, 'opskitai:admin-session:v1'));
+  }
+  return '';
+}
+
+async function computePasswordVersion(password, secret) {
+  if (!password || !secret) return '';
+  const mac = await hmacSha256(secret, `pv:${password}`);
+  return toHex(mac).slice(0, 16);
+}
+
+function randomJti() {
+  if (typeof crypto?.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return toHex(bytes);
+}
+
+export async function ensureAdminSecuritySchema(db) {
+  if (!db) return;
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS admin_revocations (
+      jti TEXT PRIMARY KEY,
+      exp INTEGER NOT NULL
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS admin_login_attempts (
+      ip_hash TEXT PRIMARY KEY,
+      failures INTEGER NOT NULL DEFAULT 0,
+      window_start INTEGER NOT NULL,
+      locked_until INTEGER NOT NULL DEFAULT 0
+    )`),
+  ]);
+}
+
+export async function createAdminSessionToken(
+  secret,
+  { ttlHours = 12, nowSec = Math.floor(Date.now() / 1000), pwdDigest = '', jti = '' } = {}
+) {
   if (!secret) throw new Error('Missing ADMIN_SECRET or DOWNLOAD_SIGNING_SECRET');
   const payload = {
+    typ: 'admin_session',
     role: 'admin',
+    jti: jti || randomJti(),
+    ...(pwdDigest ? { pv: pwdDigest } : {}),
     exp: Math.floor(nowSec) + Math.round(ttlHours * 3600),
   };
   const payloadB64 = toBase64Url(textEncoder.encode(JSON.stringify(payload)));
@@ -589,20 +635,90 @@ export async function createAdminSessionToken(secret, { ttlHours = 12, nowSec = 
   return `${payloadB64}.${sigB64}`;
 }
 
-export async function verifyAdminSessionToken(token, secret, nowSec = Math.floor(Date.now() / 1000)) {
-  if (!token || !secret) return false;
+export async function decodeVerifiedAdminSession(
+  token,
+  secret,
+  nowSec = Math.floor(Date.now() / 1000),
+  { expectedPwdDigest = '' } = {}
+) {
+  if (!token || !secret) return { valid: false };
   const dot = token.indexOf('.');
-  if (dot <= 0) return false;
+  if (dot <= 0 || dot === token.length - 1) return { valid: false };
   const payloadB64 = token.slice(0, dot);
   const sigB64 = token.slice(dot + 1);
   const expectedSigB64 = toBase64Url(new Uint8Array(await hmacSha256(secret, payloadB64)));
-  if (!(await constantTimeEqual(expectedSigB64, sigB64))) return false;
+  if (!(await constantTimeEqual(expectedSigB64, sigB64))) return { valid: false };
   try {
     const payload = JSON.parse(textDecoder.decode(fromBase64Url(payloadB64)));
-    return payload?.role === 'admin' && typeof payload.exp === 'number' && payload.exp > nowSec;
+    if (
+      payload?.typ !== 'admin_session' ||
+      payload?.role !== 'admin' ||
+      typeof payload.exp !== 'number' ||
+      payload.exp <= nowSec
+    ) {
+      return { valid: false };
+    }
+    if (expectedPwdDigest && payload.pv !== expectedPwdDigest) {
+      return { valid: false };
+    }
+    return { valid: true, payload };
   } catch {
-    return false;
+    return { valid: false };
   }
+}
+
+export async function verifyAdminSessionToken(
+  token,
+  secret,
+  nowSec = Math.floor(Date.now() / 1000),
+  options = {}
+) {
+  const res = await decodeVerifiedAdminSession(token, secret, nowSec, options);
+  return res.valid;
+}
+
+export async function revokeAdminSession(env, token) {
+  const secret = await resolveAdminSigningSecret(env);
+  if (!secret || !token) return false;
+  const decoded = await decodeVerifiedAdminSession(token, secret);
+  if (!decoded.valid || !decoded.payload?.jti) return false;
+
+  const { jti, exp } = decoded.payload;
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (env?.DB) {
+    await ensureAdminSecuritySchema(env.DB);
+    await env.DB.batch([
+      env.DB.prepare(
+        'INSERT INTO admin_revocations (jti, exp) VALUES (?1, ?2) ON CONFLICT(jti) DO UPDATE SET exp = ?2'
+      ).bind(jti, exp),
+      env.DB.prepare('DELETE FROM admin_revocations WHERE exp <= ?1').bind(nowSec),
+    ]);
+  }
+  if (env?.ORDERS_KV) {
+    const ttl = Math.max(60, exp - nowSec);
+    await env.ORDERS_KV.put(`revoked_admin:${jti}`, '1', { expirationTtl: ttl });
+  }
+  return true;
+}
+
+async function isAdminSessionRevoked(env, jti) {
+  if (!jti) return false;
+  if (env?.DB) {
+    try {
+      await ensureAdminSecuritySchema(env.DB);
+      const row = await env.DB.prepare('SELECT exp FROM admin_revocations WHERE jti = ?1 LIMIT 1')
+        .bind(jti)
+        .first();
+      if (row) return true;
+    } catch {
+      // Fall through to KV check if DB schema check fails unexpectedly
+    }
+  }
+  if (env?.ORDERS_KV) {
+    const revoked = await env.ORDERS_KV.get(`revoked_admin:${jti}`);
+    if (revoked) return true;
+  }
+  return false;
 }
 
 function readCookie(cookieHeader, name) {
@@ -612,42 +728,271 @@ function readCookie(cookieHeader, name) {
     const idx = pair.indexOf('=');
     if (idx <= 0) continue;
     const k = pair.slice(0, idx).trim();
-    if (k === name) return decodeURIComponent(pair.slice(idx + 1).trim());
+    if (k === name) {
+      try {
+        return decodeURIComponent(pair.slice(idx + 1).trim());
+      } catch {
+        return '';
+      }
+    }
   }
   return '';
 }
 
-export function buildAdminCookieHeader(token, maxAgeSec = 43200, isHttps = true) {
+export function buildAdminCookieHeader(token, maxAgeSec = 43200, isHttps = true, path = '/api/admin') {
   const parts = [
     `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}`,
-    'Path=/',
+    `Path=${path}`,
     'HttpOnly',
     'SameSite=Strict',
     `Max-Age=${maxAgeSec}`,
   ];
+  if (maxAgeSec <= 0) {
+    parts.push('Expires=Thu, 01 Jan 1970 00:00:00 GMT');
+  }
   if (isHttps) parts.push('Secure');
   return parts.join('; ');
 }
 
-export async function verifyAdminRequest(request, env) {
-  const cfEmail = request.headers.get('Cf-Access-Authenticated-User-Email');
-  if (cfEmail) {
-    const allowList = String(env?.ADMIN_ALLOWED_EMAILS || '')
-      .split(',')
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean);
-    if (allowList.length === 0 || allowList.includes(cfEmail.toLowerCase())) {
-      return { ok: true, actor: cfEmail };
+export function verifySameOriginRequest(request, env) {
+  let expectedOrigin;
+  try {
+    expectedOrigin = new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+
+  const allowedOrigins = new Set([expectedOrigin]);
+  if (env?.PUBLIC_SITE_URL) {
+    try {
+      allowedOrigins.add(new URL(env.PUBLIC_SITE_URL).origin);
+    } catch {
+      // Ignore malformed PUBLIC_SITE_URL
     }
   }
 
-  const secret = getAdminSigningSecret(env);
-  if (!secret) return { ok: false, reason: 'admin_secret_missing' };
-
-  const cookieToken = readCookie(request.headers.get('Cookie') || '', ADMIN_COOKIE_NAME);
-  if (cookieToken && (await verifyAdminSessionToken(cookieToken, secret))) {
-    return { ok: true, actor: 'admin' };
+  const originHeader = request.headers.get('Origin');
+  if (originHeader) {
+    try {
+      return allowedOrigins.has(new URL(originHeader).origin);
+    } catch {
+      return false;
+    }
   }
 
-  return { ok: false, reason: 'unauthorized' };
+  const refererHeader = request.headers.get('Referer');
+  if (refererHeader) {
+    try {
+      return allowedOrigins.has(new URL(refererHeader).origin);
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+}
+
+async function computeClientIpHash(request, secret) {
+  const ip =
+    request.headers.get('CF-Connecting-IP') ||
+    request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ||
+    'unknown';
+  const digest = await hmacSha256(secret || 'opskitai-ip-limit', `admin-login:${ip}`);
+  return toHex(digest).slice(0, 24);
+}
+
+export async function checkAdminLoginRateLimit(request, env, nowSec = Math.floor(Date.now() / 1000)) {
+  const secret = await resolveAdminSigningSecret(env);
+  const ipHash = await computeClientIpHash(request, secret);
+
+  if (env?.DB) {
+    await ensureAdminSecuritySchema(env.DB);
+    const row = await env.DB.prepare(
+      'SELECT failures, window_start, locked_until FROM admin_login_attempts WHERE ip_hash = ?1 LIMIT 1'
+    )
+      .bind(ipHash)
+      .first();
+    if (row && Number(row.locked_until || 0) > nowSec) {
+      return {
+        allowed: false,
+        retryAfterSec: Math.max(1, Number(row.locked_until) - nowSec),
+        ipHash,
+      };
+    }
+  } else if (env?.ORDERS_KV) {
+    const raw = await env.ORDERS_KV.get(`admin_limit:${ipHash}`);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Number(parsed.lockedUntil || 0) > nowSec) {
+          return {
+            allowed: false,
+            retryAfterSec: Math.max(1, Number(parsed.lockedUntil) - nowSec),
+            ipHash,
+          };
+        }
+      } catch {
+        // Ignore malformed KV entry
+      }
+    }
+  }
+
+  return { allowed: true, retryAfterSec: 0, ipHash };
+}
+
+export async function recordAdminLoginFailure(env, ipHash, nowSec = Math.floor(Date.now() / 1000)) {
+  if (!ipHash) return;
+  if (env?.DB) {
+    await ensureAdminSecuritySchema(env.DB);
+    const row = await env.DB.prepare(
+      'SELECT failures, window_start FROM admin_login_attempts WHERE ip_hash = ?1 LIMIT 1'
+    )
+      .bind(ipHash)
+      .first();
+    const withinWindow = row && nowSec - Number(row.window_start || 0) <= ADMIN_LOGIN_WINDOW_SEC;
+    const nextFailures = withinWindow ? Number(row.failures || 0) + 1 : 1;
+    const windowStart = withinWindow ? Number(row.window_start) : nowSec;
+    const lockedUntil = nextFailures >= ADMIN_MAX_LOGIN_FAILURES ? nowSec + ADMIN_LOGIN_WINDOW_SEC : 0;
+
+    await env.DB.prepare(
+      `INSERT INTO admin_login_attempts (ip_hash, failures, window_start, locked_until)
+       VALUES (?1, ?2, ?3, ?4)
+       ON CONFLICT(ip_hash) DO UPDATE SET failures = ?2, window_start = ?3, locked_until = ?4`
+    )
+      .bind(ipHash, nextFailures, windowStart, lockedUntil)
+      .run();
+  } else if (env?.ORDERS_KV) {
+    const raw = await env.ORDERS_KV.get(`admin_limit:${ipHash}`);
+    let prev = null;
+    try {
+      prev = raw ? JSON.parse(raw) : null;
+    } catch {
+      prev = null;
+    }
+    const withinWindow = prev && nowSec - Number(prev.windowStart || 0) <= ADMIN_LOGIN_WINDOW_SEC;
+    const failures = withinWindow ? Number(prev.failures || 0) + 1 : 1;
+    const windowStart = withinWindow ? Number(prev.windowStart) : nowSec;
+    const lockedUntil = failures >= ADMIN_MAX_LOGIN_FAILURES ? nowSec + ADMIN_LOGIN_WINDOW_SEC : 0;
+    await env.ORDERS_KV.put(
+      `admin_limit:${ipHash}`,
+      JSON.stringify({ failures, windowStart, lockedUntil }),
+      { expirationTtl: ADMIN_LOGIN_WINDOW_SEC }
+    );
+  }
+}
+
+export async function clearAdminLoginFailures(env, ipHash) {
+  if (!ipHash) return;
+  if (env?.DB) {
+    await ensureAdminSecuritySchema(env.DB);
+    await env.DB.prepare('DELETE FROM admin_login_attempts WHERE ip_hash = ?1').bind(ipHash).run();
+  } else if (env?.ORDERS_KV) {
+    await env.ORDERS_KV.delete(`admin_limit:${ipHash}`);
+  }
+}
+
+async function verifyCloudflareAccessJwt(request, env, { nowSec = Math.floor(Date.now() / 1000), fetchImpl = fetch } = {}) {
+  if (env?.ENABLE_CF_ACCESS_ADMIN !== 'true') return null;
+
+  const teamDomain = String(env?.CF_ACCESS_TEAM_DOMAIN || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/g, '');
+  const expectedAud = String(env?.CF_ACCESS_AUD || '').trim();
+  const allowList = String(env?.ADMIN_ALLOWED_EMAILS || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (!teamDomain || !expectedAud || allowList.length === 0) return null;
+
+  const jwt = request.headers.get('Cf-Access-Jwt-Assertion');
+  if (!jwt) return null;
+
+  const parts = jwt.split('.');
+  if (parts.length !== 3) return null;
+
+  let header;
+  let payload;
+  try {
+    header = JSON.parse(textDecoder.decode(fromBase64Url(parts[0])));
+    payload = JSON.parse(textDecoder.decode(fromBase64Url(parts[1])));
+  } catch {
+    return null;
+  }
+
+  if (header?.alg !== 'RS256' || !header?.kid) return null;
+
+  const expectedIss = `https://${teamDomain}`;
+  const audList = Array.isArray(payload?.aud) ? payload.aud : [payload?.aud];
+  if (payload?.iss !== expectedIss || !audList.includes(expectedAud)) return null;
+  if (typeof payload?.exp !== 'number' || payload.exp <= nowSec) return null;
+  if (typeof payload?.nbf === 'number' && payload.nbf > nowSec) return null;
+
+  const email = String(payload?.email || '').trim().toLowerCase();
+  if (!email || !allowList.includes(email)) return null;
+
+  const headerEmail = request.headers.get('Cf-Access-Authenticated-User-Email');
+  if (headerEmail && headerEmail.trim().toLowerCase() !== email) return null;
+
+  const cacheEntry = jwksCache.get(teamDomain);
+  let keys = cacheEntry && cacheEntry.expiresAt > nowSec ? cacheEntry.keys : null;
+  if (!keys) {
+    const certsRes = await fetchImpl(`${expectedIss}/cdn-cgi/access/certs`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!certsRes.ok) return null;
+    const certsJson = await certsRes.json().catch(() => null);
+    keys = Array.isArray(certsJson?.keys) ? certsJson.keys : [];
+    jwksCache.set(teamDomain, { keys, expiresAt: nowSec + 300 });
+  }
+
+  const jwk = keys.find((k) => k.kid === header.kid && k.kty === 'RSA');
+  if (!jwk) return null;
+
+  try {
+    const cryptoKey = await crypto.subtle.importKey(
+      'jwk',
+      jwk,
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+      false,
+      ['verify']
+    );
+    const sigBytes = fromBase64Url(parts[2]);
+    const signingInput = textEncoder.encode(`${parts[0]}.${parts[1]}`);
+    const validSig = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', cryptoKey, sigBytes, signingInput);
+    return validSig ? { ok: true, actor: email, method: 'cf_access' } : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function issueAdminSessionForLogin(env) {
+  const secret = await resolveAdminSigningSecret(env);
+  if (!secret) throw new Error('Missing ADMIN_SECRET or DOWNLOAD_SIGNING_SECRET');
+  const pwdDigest = await computePasswordVersion(env?.ADMIN_PASSWORD || '', secret);
+  return createAdminSessionToken(secret, { pwdDigest });
+}
+
+export async function verifyAdminRequest(request, env, options = {}) {
+  const cfAuth = await verifyCloudflareAccessJwt(request, env, options);
+  if (cfAuth?.ok) return cfAuth;
+
+  const secret = await resolveAdminSigningSecret(env);
+  if (!secret) return { ok: false, reason: 'admin_secret_missing' };
+
+  const expectedPwdDigest = await computePasswordVersion(env?.ADMIN_PASSWORD || '', secret);
+  const cookieToken = readCookie(request.headers.get('Cookie') || '', ADMIN_COOKIE_NAME);
+  if (!cookieToken) return { ok: false, reason: 'unauthorized' };
+
+  const decoded = await decodeVerifiedAdminSession(
+    cookieToken,
+    secret,
+    options.nowSec ?? Math.floor(Date.now() / 1000),
+    { expectedPwdDigest }
+  );
+  if (!decoded.valid) return { ok: false, reason: 'unauthorized' };
+
+  if (await isAdminSessionRevoked(env, decoded.payload?.jti)) {
+    return { ok: false, reason: 'revoked' };
+  }
+
+  return { ok: true, actor: 'admin', method: 'cookie' };
 }

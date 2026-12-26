@@ -4,7 +4,7 @@
  * in R2. Strictly rejects `projects/` or any private key prefix.
  */
 
-import { isSafeR2Key } from '../../server/delivery.js';
+import { isSafeR2Key, sanitizeFilename } from '../../server/delivery.js';
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -28,13 +28,33 @@ export async function onRequestGet(context) {
 
     const headers = new Headers();
     object.writeHttpMetadata(headers);
+    const servedType = (headers.get('Content-Type') || 'application/octet-stream')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    const safeInlineTypes = new Set([
+      'image/png',
+      'image/jpeg',
+      'image/webp',
+      'video/mp4',
+      'video/webm',
+      'application/pdf',
+    ]);
+    if (!safeInlineTypes.has(servedType)) {
+      headers.set('Content-Type', 'application/octet-stream');
+      const leaf = sanitizeFilename(key.split('/').pop(), 'download.bin');
+      headers.set('Content-Disposition', `attachment; filename="${leaf}"`);
+      headers.set('Content-Security-Policy', "sandbox; default-src 'none'; base-uri 'none'");
+    } else {
+      headers.set(
+        'Content-Security-Policy',
+        "default-src 'self'; script-src 'none'; base-uri 'none'; frame-ancestors 'self'"
+      );
+    }
     headers.set('etag', object.httpEtag);
     headers.set('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
     headers.set('X-Content-Type-Options', 'nosniff');
-    headers.set(
-      'Content-Security-Policy',
-      "default-src 'self'; script-src 'none'; base-uri 'none'; frame-ancestors 'self'"
-    );
+    headers.set('Cross-Origin-Resource-Policy', 'same-origin');
 
     return new Response(object.body, { status: 200, headers });
   } catch (error) {

@@ -1,10 +1,20 @@
 import { useEffect, useRef } from 'react';
 import { ArrowUpRight, BookOpenText, CaretLeft, CaretRight, InstagramLogo, Terminal } from '@phosphor-icons/react';
 import { REEL_HIGHLIGHTS } from '../data/catalog';
+import { getSafeExternalUrl } from '../utils/url';
+
+const SAFE_GRADIENT_RE = /^[a-z0-9\s\-#\[\]\/:]+$/i;
+const DEFAULT_REEL_GRADIENT = 'from-[#0F766E] via-[#115E59] to-[#134E4A]';
 
 function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef, style }) {
   const staggerDelay = `${(idx % REEL_HIGHLIGHTS.length) * -1.1}s`;
   const videoRef = useRef(null);
+  const safeVideoUrl = getSafeExternalUrl(item.videoUrl) || '';
+  const safePosterUrl = getSafeExternalUrl(item.posterUrl) || '';
+  const safeGradient =
+    typeof item.gradient === 'string' && SAFE_GRADIENT_RE.test(item.gradient.trim())
+      ? item.gradient.trim()
+      : DEFAULT_REEL_GRADIENT;
 
   useEffect(() => {
     const vid = videoRef.current;
@@ -12,13 +22,13 @@ function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef
     vid.defaultMuted = true;
     vid.muted = true;
     vid.play().catch(() => { });
-  }, [item.videoUrl]);
+  }, [safeVideoUrl]);
 
   return (
     <div
       ref={(el) => registerCardRef(idx, el)}
       style={style}
-      className={`reel-strip-card group absolute shrink-0 w-[118px] sm:w-[158px] aspect-[9/16] rounded-[15px] sm:rounded-[18px] bg-gradient-to-br ${item.gradient} text-left overflow-hidden border border-white/25`}
+      className={`reel-strip-card group absolute shrink-0 w-[118px] sm:w-[158px] aspect-[9/16] rounded-[15px] sm:rounded-[18px] bg-gradient-to-br ${safeGradient} text-left overflow-hidden border border-white/25`}
     >
       {item.isLatest && (
         <span className="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-[var(--accent)] text-[#FFFDF9] text-[8px] sm:text-[9px] font-semibold shadow-md border border-white/30 pointer-events-none">
@@ -35,11 +45,11 @@ function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef
         aria-label={`${item.title} — Watch Reel on Instagram`}
         className="block w-full h-full text-left cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
       >
-        {item.videoUrl ? (
+        {safeVideoUrl ? (
           <video
             ref={videoRef}
-            src={item.videoUrl}
-            poster={item.posterUrl || undefined}
+            src={safeVideoUrl}
+            poster={safePosterUrl || undefined}
             muted
             loop
             playsInline
@@ -430,6 +440,7 @@ export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, 
 
   return (
     <section
+      id="reelStripSection"
       aria-label="Featured 9:16 reels and live build previews"
       className="relative py-2 sm:py-4 overflow-hidden"
     >

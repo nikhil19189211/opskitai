@@ -1,14 +1,130 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { ArrowUpRight, Compass, MagnifyingGlass, Moon, Play, Sparkle, X } from '@phosphor-icons/react';
 
 const SECTION_REACTIONS = {
-  Project: (n) => `${n} full ${n === 1 ? 'build' : 'builds'}!`,
+  Project: (n) => `${n} full ${n === 1 ? 'project' : 'projects'}!`,
   Github: (n) => `${n} open ${n === 1 ? 'repo' : 'repos'}`,
-  Guide: (n) => `${n} step ${n === 1 ? 'guide' : 'guides'}`,
-  Prompt: (n) => `${n} ready ${n === 1 ? 'prompt' : 'prompts'}`,
-  Resources: (n) => `${n} free ${n === 1 ? 'drop' : 'drops'}!`,
+  Guide: (n) => `${n} PDF ${n === 1 ? 'guide' : 'guides'} — tap View PDF`,
+  Prompt: (n) => `${n} ready AI ${n === 1 ? 'prompt' : 'prompts'}`,
+  Resources: (n) => `${n} toolkit ${n === 1 ? 'drop' : 'drops'}!`,
 };
+
+const GUIDE_SHORTCUTS = [
+  {
+    label: 'Free Guides',
+    msg: 'Showing free setup guides — tap "View PDF" or "Download" on any card.',
+    action: { type: 'filter', category: 'Guide', priceFilter: 'free', onlyLatest: false, searchQuery: '' },
+    mood: 'excited',
+  },
+  {
+    label: 'Latest Drops',
+    msg: 'Filtered to the newest drops in this section.',
+    action: { type: 'filter', onlyLatest: true, priceFilter: 'all' },
+    mood: 'excited',
+  },
+  {
+    label: 'Prompts',
+    msg: 'Switched to Prompts — copy-paste ready AI workflows.',
+    action: { type: 'filter', category: 'Prompt', priceFilter: 'all', onlyLatest: false, searchQuery: '' },
+    mood: 'excited',
+  },
+  {
+    label: 'Projects',
+    msg: 'Switched to Projects — full multi-step automations & builds.',
+    action: { type: 'filter', category: 'Project', priceFilter: 'all', onlyLatest: false, searchQuery: '' },
+    mood: 'excited',
+  },
+  {
+    label: 'Watch Reels',
+    msg: 'Scrolled to 3D Reel previews — tap "Guide" on any reel for its PDF.',
+    action: { type: 'reels' },
+    mood: 'wink',
+  },
+  {
+    label: 'Paid Delivery?',
+    msg: 'Paid kits support Razorpay (India UPI/Cards) & Dodo (Global). Your signed download link arrives by email right after checkout.',
+    action: null,
+    mood: 'wink',
+  },
+];
+
+function getGuideQueryResponse(rawQuery, catalogItems, activeCategory) {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) {
+    return {
+      answer: `You're in ${activeCategory}. Pick a quick shortcut below or search any topic across all 5 sections.`,
+      matches: [],
+      cta: null,
+    };
+  }
+
+  const scored = (catalogItems || [])
+    .map((item) => {
+      const title = (item.title || '').toLowerCase();
+      const category = (item.category || '').toLowerCase();
+      const stack = (item.stack || []).join(' ').toLowerCase();
+      const summary = (item.summary || '').toLowerCase();
+      let score = 0;
+      if (title.includes(q)) score += 6;
+      if (category.includes(q)) score += 4;
+      if (stack.includes(q)) score += 3;
+      if (summary.includes(q)) score += 1;
+      const words = q.split(/\s+/).filter((w) => w.length > 1);
+      for (const w of words) {
+        if (title.includes(w)) score += 2;
+        if (stack.includes(w) || category.includes(w)) score += 1;
+      }
+      if (q.includes('free') && item.pricingType === 'free') score += 2;
+      if (q.includes('paid') && item.pricingType === 'paid') score += 3;
+      if (q.includes('latest') && (item.isLatest || item.statusBadge === 'Latest')) score += 2;
+      return { item, score };
+    })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map((entry) => entry.item);
+
+  if (/(pay|buy|price|razorpay|dodo|email|deliver|receipt|refund|order)/.test(q)) {
+    return {
+      answer:
+        'Paid kits support Razorpay (India UPI/Cards) & Dodo Payments (Global). After payment, a signed download link arrives by email immediately (valid 72h).',
+      matches: scored,
+      cta: { label: 'Show Paid Kits', action: { type: 'filter', priceFilter: 'paid' } },
+    };
+  }
+
+  if (/(reel|video|insta|instagram|watch)/.test(q)) {
+    return {
+      answer: 'Swipe or drag the 3D reel carousel above — tap "Guide" on any reel to jump straight to its PDF.',
+      matches: scored,
+      cta: { label: 'Scroll to Reels', action: { type: 'reels' } },
+    };
+  }
+
+  if (/(free|pdf|download|open|how)/.test(q) && scored.length === 0) {
+    return {
+      answer: 'Free items open instantly in your browser via "View PDF" or save via "Download" — no sign-in needed.',
+      matches: [],
+      cta: { label: 'Browse Free Guides', action: { type: 'filter', category: 'Guide', priceFilter: 'free', onlyLatest: false } },
+    };
+  }
+
+  if (scored.length > 0) {
+    return {
+      answer: `Found ${scored.length} top ${scored.length === 1 ? 'match' : 'matches'} across the catalog — click one to open it:`,
+      matches: scored,
+      cta: null,
+    };
+  }
+
+  return {
+    answer: `No exact match for "${rawQuery.trim()}". Try keywords like "n8n", "prompt", "instagram", or reset filters.`,
+    matches: [],
+    cta: { label: 'Search in Catalog', action: { type: 'filter', searchQuery: rawQuery.trim() } },
+  };
+}
 
 const TAP_EXPRESSIONS = [
   { mood: 'excited', lines: ['Yay!', 'Wheee!', 'Let’s go!'] },
@@ -319,15 +435,31 @@ function buildAvatarBotRig() {
   };
 }
 
-export default function CatalogBot({ containerRef, activeCategory, itemCount, onPickRandomItem }) {
+export default function CatalogBot({
+  containerRef,
+  catalogItems = [],
+  activeCategory,
+  itemCount,
+  hasActiveFilters = false,
+  onPickRandomItem,
+  onGuideNavigate,
+}) {
   const moverRef = useRef(null);
   const canvasHostRef = useRef(null);
   const rigRef = useRef(null);
+  const guideInputRef = useRef(null);
+  const isFirstMountRef = useRef(true);
   const [bubbleText, setBubbleText] = useState('');
   const [showPickBtn, setShowPickBtn] = useState(false);
+  const [showResetBtn, setShowResetBtn] = useState(false);
   const [isParked, setIsParked] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideQuery, setGuideQuery] = useState('');
+  const [guideMessage, setGuideMessage] = useState('');
+  const [guideCta, setGuideCta] = useState(null);
   const [webglReady, setWebglReady] = useState(true);
   const bubbleTimerRef = useRef(null);
+  const bubbleHoveredRef = useRef(false);
 
   const stateRef = useRef({
     x: 48,
@@ -368,21 +500,83 @@ export default function CatalogBot({ containerRef, activeCategory, itemCount, on
     pendingBurst: null,
   });
 
-  const showBubble = (msg, withPick = false) => {
-    setBubbleText(msg);
-    setShowPickBtn(withPick);
+  const scheduleBubbleDismiss = (delayMs = 3600) => {
     clearTimeout(bubbleTimerRef.current);
     bubbleTimerRef.current = setTimeout(() => {
+      if (bubbleHoveredRef.current) return;
       setBubbleText('');
       setShowPickBtn(false);
-    }, 3200);
+      setShowResetBtn(false);
+    }, delayMs);
+  };
+
+  const showBubble = (msg, withPick = false, withReset = false, delayMs = 3600) => {
+    setBubbleText(msg);
+    setShowPickBtn(withPick);
+    setShowResetBtn(withReset);
+    scheduleBubbleDismiss(delayMs);
+  };
+
+  const reactMood = (mood, durationMs = 2000, hop = false) => {
+    const st = stateRef.current;
+    st.mood = mood;
+    st.moodUntil = performance.now() + durationMs;
+    if (hop) {
+      st.hopTimer = Math.max(st.hopTimer, 0.72);
+    }
+  };
+
+  const guideResults = useMemo(
+    () => getGuideQueryResponse(guideQuery, catalogItems, activeCategory),
+    [guideQuery, catalogItems, activeCategory]
+  );
+
+  const openVisitorGuide = () => {
+    if (isParked) setIsParked(false);
+    setGuideOpen(true);
+    setBubbleText('');
+    setShowPickBtn(false);
+    setShowResetBtn(false);
+    reactMood('excited', 2200, true);
+    if (!guideMessage) {
+      setGuideMessage(
+        `Hi! I'm your OpsKit guide. Currently in ${activeCategory} (${itemCount} ${itemCount === 1 ? 'item' : 'items'}). Need a shortcut?`
+      );
+    }
+    setTimeout(() => guideInputRef.current?.focus(), 60);
   };
 
   useEffect(() => {
+    if (!guideOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setGuideOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [guideOpen]);
+
+  useEffect(() => {
+    const st = stateRef.current;
+    if (isFirstMountRef.current) {
+      isFirstMountRef.current = false;
+      showBubble('Hi! Need a guide?', true, false, 4800);
+      st.hopTimer = 0.7;
+      st.mood = 'excited';
+      st.moodUntil = performance.now() + 2200;
+      return () => clearTimeout(bubbleTimerRef.current);
+    }
+
+    if (itemCount === 0 && hasActiveFilters) {
+      showBubble(`0 in ${activeCategory} — reset?`, false, true, 4600);
+      st.pauseUntil = performance.now() + 1200;
+      st.mood = 'curious';
+      st.moodUntil = performance.now() + 2400;
+      return () => clearTimeout(bubbleTimerRef.current);
+    }
+
     const formatter = SECTION_REACTIONS[activeCategory];
     const msg = formatter ? formatter(itemCount) : `${itemCount} in ${activeCategory}`;
-    showBubble(msg, false);
-    const st = stateRef.current;
+    showBubble(msg, itemCount > 0, false, 3600);
     st.nudgeTop = true;
     st.pauseUntil = 0;
     st.hopTimer = 0.65;
@@ -390,7 +584,7 @@ export default function CatalogBot({ containerRef, activeCategory, itemCount, on
     st.mood = 'excited';
     st.moodUntil = performance.now() + 2100;
     return () => clearTimeout(bubbleTimerRef.current);
-  }, [activeCategory, itemCount]);
+  }, [activeCategory, itemCount, hasActiveFilters]);
 
   useEffect(() => {
     const container = containerRef?.current;
@@ -954,62 +1148,278 @@ export default function CatalogBot({ containerRef, activeCategory, itemCount, on
     triggerPlayTap();
   }
 
+  const triggerGuideAction = (label, msg, action, mood = 'excited') => {
+    reactMood(mood, 2200, true);
+    setGuideQuery('');
+    setGuideMessage(msg);
+    setGuideCta(null);
+    if (action) onGuideNavigate?.(action);
+    if (label === 'Paid Delivery?') {
+      setGuideCta({ label: 'Show Paid Items', action: { type: 'filter', priceFilter: 'paid' } });
+    }
+  };
+
   return (
-    <div
-      ref={moverRef}
-      aria-live="off"
-      className="pointer-events-none absolute top-0 left-0 z-30 will-change-transform"
-    >
-      {bubbleText && (
-        <div className="pointer-events-auto absolute bottom-full left-1/2 -translate-x-1/2 mb-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#1C1917]/95 text-[#FFFDF9] border border-white/15 text-[10px] font-mono-code font-medium shadow-md whitespace-nowrap">
-          <span>{bubbleText}</span>
-          {showPickBtn && onPickRandomItem && (
+    <>
+      <div
+        ref={moverRef}
+        aria-live="off"
+        className="pointer-events-none absolute top-0 left-0 z-30 will-change-transform"
+      >
+        {bubbleText && (
+          <div
+            onPointerEnter={() => {
+              bubbleHoveredRef.current = true;
+              clearTimeout(bubbleTimerRef.current);
+            }}
+            onPointerLeave={() => {
+              bubbleHoveredRef.current = false;
+              scheduleBubbleDismiss(2200);
+            }}
+            className="pointer-events-auto absolute bottom-full left-1/2 -translate-x-1/2 mb-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#1C1917]/95 text-[#FFFDF9] border border-white/15 text-[10px] font-mono-code font-medium shadow-md whitespace-nowrap"
+          >
+            <span>{bubbleText}</span>
+            {showResetBtn && onGuideNavigate && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onGuideNavigate({ type: 'reset' });
+                }}
+                className="px-1.5 py-0.5 rounded-full bg-[var(--accent)] text-[#FFFDF9] text-[9px] font-semibold hover:bg-[var(--accent-hover)] cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
+            {onGuideNavigate && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openVisitorGuide();
+                }}
+                className="px-1.5 py-0.5 rounded-full bg-[var(--accent)] text-[#FFFDF9] text-[9px] font-semibold hover:bg-[var(--accent-hover)] cursor-pointer"
+              >
+                Guide
+              </button>
+            )}
+            {showPickBtn && onPickRandomItem && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPickRandomItem();
+                }}
+                className="px-1.5 py-0.5 rounded-full bg-white/12 text-[#FFFDF9] text-[9px] font-semibold hover:bg-white/22 cursor-pointer"
+              >
+                Pick
+              </button>
+            )}
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                onPickRandomItem();
+                setIsParked((v) => !v);
+                setBubbleText('');
+                setShowPickBtn(false);
+                setShowResetBtn(false);
               }}
-              className="px-1.5 py-0.5 rounded-full bg-[var(--accent)] text-[#FFFDF9] text-[9px] font-semibold hover:bg-[var(--accent-hover)] cursor-pointer"
+              title={isParked ? 'Wake bot' : 'Park bot'}
+              aria-label={isParked ? 'Wake 3D bot' : 'Park 3D bot'}
+              className="text-[#FB923C] hover:text-white font-bold cursor-pointer pl-0.5"
             >
-              Pick
+              {isParked ? '▶' : 'zZ'}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsParked((v) => !v);
-              setBubbleText('');
-              setShowPickBtn(false);
-            }}
-            title={isParked ? 'Wake bot' : 'Park bot'}
-            aria-label={isParked ? 'Wake 3D bot' : 'Park 3D bot'}
-            className="text-[#FB923C] hover:text-white font-bold cursor-pointer pl-0.5"
-          >
-            {isParked ? '▶' : 'zZ'}
-          </button>
-        </div>
-      )}
+          </div>
+        )}
 
-      <button
-        type="button"
-        onPointerDown={handleBotPointerDown}
-        onPointerMove={handleBotPointerMove}
-        onPointerUp={handleBotPointerUp}
-        onPointerCancel={handleBotPointerUp}
-        onPointerEnter={(e) => {
-          if (e.pointerType === 'mouse') stateRef.current.isHovered = true;
-        }}
-        onPointerLeave={() => {
-          stateRef.current.isHovered = false;
-        }}
-        title={isParked ? 'Tap to wake OpsKit 3D Bot' : 'Tap or toss OpsKit 3D Bot'}
-        aria-label="OpsKit WebGL 3D mascot bot"
-        className="pointer-events-auto block w-[78px] h-[78px] sm:w-[96px] sm:h-[96px] cursor-grab active:cursor-grabbing select-none touch-none focus-visible:outline-none"
-      >
-        <div ref={canvasHostRef} className="w-full h-full pointer-events-none" />
-      </button>
-    </div>
+        <button
+          type="button"
+          onPointerDown={handleBotPointerDown}
+          onPointerMove={handleBotPointerMove}
+          onPointerUp={handleBotPointerUp}
+          onPointerCancel={handleBotPointerUp}
+          onPointerEnter={(e) => {
+            if (e.pointerType === 'mouse') {
+              stateRef.current.isHovered = true;
+              if (!guideOpen && !bubbleText) {
+                showBubble('Tap to play or Guide!', Boolean(onPickRandomItem), false, 3400);
+              }
+            }
+          }}
+          onPointerLeave={() => {
+            stateRef.current.isHovered = false;
+          }}
+          title={isParked ? 'Tap to wake OpsKit 3D Guide Bot' : 'Tap to play or open Visitor Guide'}
+          aria-label="OpsKit 3D visitor guide mascot"
+          className="pointer-events-auto block w-[78px] h-[78px] sm:w-[96px] sm:h-[96px] cursor-grab active:cursor-grabbing select-none touch-none focus-visible:outline-none"
+        >
+          <div ref={canvasHostRef} className="w-full h-full pointer-events-none" />
+        </button>
+      </div>
+
+      {guideOpen && (
+        <aside
+          aria-label="OpsKit Visitor Guide"
+          className="fixed right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] sm:right-5 sm:bottom-5 z-40 w-[min(336px,calc(100vw-1.5rem))] rounded-[20px] bg-[var(--bg-elevated)] border border-[var(--border-strong)] shadow-2xl overflow-hidden animate-panel"
+        >
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[#1C1917] text-[#FFFDF9]">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-6 h-6 rounded-full bg-[var(--accent)] inline-flex items-center justify-center shrink-0">
+                <Compass size={13} weight="bold" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-display text-xs font-bold leading-tight truncate">OpsKit Guide</p>
+                <p className="font-mono-code text-[9px] text-white/70 truncate">
+                  {activeCategory} · {itemCount} {itemCount === 1 ? 'item' : 'items'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsParked((v) => !v)}
+                title={isParked ? 'Wake 3D bot' : 'Park 3D bot'}
+                aria-label={isParked ? 'Wake 3D bot' : 'Park 3D bot'}
+                className="w-7 h-7 rounded-full hover:bg-white/10 inline-flex items-center justify-center text-[#FB923C] cursor-pointer"
+              >
+                {isParked ? <Play size={12} weight="fill" aria-hidden="true" /> : <Moon size={12} weight="bold" aria-hidden="true" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setGuideOpen(false)}
+                aria-label="Close visitor guide"
+                className="w-7 h-7 rounded-full hover:bg-white/10 inline-flex items-center justify-center text-white/80 hover:text-white cursor-pointer"
+              >
+                <X size={13} weight="bold" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div className="p-3 space-y-2.5 max-h-[min(70vh,430px)] overflow-y-auto">
+            {/* Search / Ask input */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (guideResults.matches[0]) {
+                  reactMood('excited', 2200, true);
+                  onGuideNavigate?.({ type: 'item', item: guideResults.matches[0] });
+                  setGuideOpen(false);
+                } else if (guideResults.cta?.action) {
+                  reactMood('wink', 1800, true);
+                  onGuideNavigate?.(guideResults.cta.action);
+                }
+              }}
+              className="relative"
+            >
+              <MagnifyingGlass
+                size={13}
+                weight="bold"
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                ref={guideInputRef}
+                type="search"
+                value={guideQuery}
+                onChange={(e) => {
+                  setGuideQuery(e.target.value);
+                  reactMood('curious', 1500, false);
+                }}
+                placeholder="Ask or search (n8n, free, prompt, paid)..."
+                aria-label="Ask visitor guide or search catalog"
+                className="w-full h-8 pl-8 pr-3 rounded-xl bg-[var(--bg)] border border-hairline text-[11px] text-primary placeholder:text-muted focus:outline-none focus:border-[var(--accent)]"
+              />
+            </form>
+
+            {/* Bot Response Box */}
+            <div className="rounded-xl bg-[var(--bg)] border border-hairline p-2.5 text-[11px] leading-relaxed text-secondary">
+              <p className="text-primary font-medium">
+                {guideQuery.trim()
+                  ? guideResults.answer
+                  : guideMessage || guideResults.answer}
+              </p>
+
+              {(guideQuery.trim() ? guideResults.cta : guideCta) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetCta = guideQuery.trim() ? guideResults.cta : guideCta;
+                    if (targetCta?.action) {
+                      onGuideNavigate?.(targetCta.action);
+                      reactMood('excited', 2000, true);
+                    }
+                  }}
+                  className="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[#FFFDF9] text-[10px] font-semibold cursor-pointer"
+                >
+                  <span>{(guideQuery.trim() ? guideResults.cta : guideCta).label}</span>
+                  <ArrowUpRight size={10} weight="bold" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            {/* Matching Items */}
+            {guideQuery.trim() && guideResults.matches.length > 0 && (
+              <div className="space-y-1.5">
+                {guideResults.matches.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      reactMood('excited', 2200, true);
+                      onGuideNavigate?.({ type: 'item', item });
+                      setGuideOpen(false);
+                    }}
+                    className="w-full text-left flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border border-hairline bg-[var(--bg)] hover:border-[var(--accent)]/50 transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold text-primary truncate">{item.title}</p>
+                      <p className="font-mono-code text-[9px] text-muted truncate">
+                        {item.category} · {item.pricingType === 'free' ? 'Free PDF' : 'Paid Kit'}
+                      </p>
+                    </div>
+                    <ArrowUpRight size={13} weight="bold" className="text-[var(--accent)] shrink-0" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Quick Navigation Chips */}
+            <div>
+              <p className="font-mono-code text-[9px] uppercase tracking-wider text-muted mb-1.5">
+                Quick Shortcuts
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {GUIDE_SHORTCUTS.map((sc) => (
+                  <button
+                    key={sc.label}
+                    type="button"
+                    onClick={() => triggerGuideAction(sc.label, sc.msg, sc.action, sc.mood)}
+                    className="px-2.5 py-1 rounded-full bg-[var(--bg)] hover:bg-[var(--accent-soft)] border border-hairline text-[10px] font-medium text-primary cursor-pointer"
+                  >
+                    {sc.label}
+                  </button>
+                ))}
+                {onPickRandomItem && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      reactMood('starstruck', 2200, true);
+                      onPickRandomItem();
+                      setGuideOpen(false);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[#FFFDF9] text-[10px] font-semibold cursor-pointer"
+                  >
+                    <Sparkle size={10} weight="fill" aria-hidden="true" />
+                    <span>Surprise Me</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </aside>
+      )}
+    </>
   );
 }

@@ -9,7 +9,9 @@ import { verifyAdminRequest } from '../../../server/delivery.js';
 export async function onRequestGet(context) {
   const { request, env } = context;
   const auth = await verifyAdminRequest(request, env);
-  if (!auth.ok) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!auth.ok) {
+    return Response.json({ error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+  }
 
   try {
     const url = new URL(request.url);
@@ -21,6 +23,9 @@ export async function onRequestGet(context) {
     });
   } catch (error) {
     console.error(JSON.stringify({ message: 'admin analytics failed', error: String(error) }));
-    return Response.json({ error: 'Failed to load analytics.' }, { status: 500 });
+    return Response.json(
+      { error: 'Failed to load analytics.' },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 }
