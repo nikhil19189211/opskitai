@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 export function useFocusTrap({
   open,
@@ -7,17 +7,29 @@ export function useFocusTrap({
   paused = false,
   onEscape,
 }) {
+  const pausedRef = useRef(paused);
+  const onEscapeRef = useRef(onEscape);
+
   useEffect(() => {
-    if (!open || paused) return undefined;
+    pausedRef.current = paused;
+    onEscapeRef.current = onEscape;
+  });
+
+  useEffect(() => {
+    if (!open) return undefined;
     const prevFocused = document.activeElement;
     const timer = setTimeout(() => {
+      if (pausedRef.current) return;
+      const container = containerRef?.current;
+      if (container && container.contains(document.activeElement)) return;
       initialFocusRef?.current?.focus();
     }, 0);
 
     function handleKeyDown(e) {
+      if (pausedRef.current) return;
       if (e.key === 'Escape') {
         e.preventDefault();
-        onEscape?.();
+        onEscapeRef.current?.();
         return;
       }
       if (e.key === 'Tab' && containerRef?.current) {
@@ -45,5 +57,5 @@ export function useFocusTrap({
         prevFocused.focus();
       }
     };
-  }, [open, paused, containerRef, initialFocusRef, onEscape]);
+  }, [open, containerRef, initialFocusRef]);
 }

@@ -26,7 +26,8 @@ export function extractRazorpayOrder(eventPayload) {
   }
 
   const orderId = payment?.id || order?.id || paymentLink?.id || '';
-  const dedupeKey = payment?.id || orderId;
+  const dedupeKey =
+    order?.id || payment?.order_id || paymentLink?.order_id || payment?.id || paymentLink?.id || '';
   const email =
     [
       notes.email,

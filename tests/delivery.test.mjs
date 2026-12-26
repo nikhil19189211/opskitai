@@ -142,6 +142,30 @@ test('Razorpay HMAC-SHA256 webhook verification & payload extraction', async () 
   assert.equal(extracted.email, 'buyer@india.edu');
   assert.equal(extracted.amountMinor, 49900);
   assert.equal(extracted.itemHints.itemId, 'college-rag-kit');
+
+  const capturedEv = extractRazorpayOrder({
+    event: 'payment.captured',
+    payload: {
+      payment: { entity: { id: 'pay_ABC', order_id: 'order_ABC', amount: 49900, currency: 'INR', email: 'a@b.com' } },
+    },
+  });
+  const orderPaidEv = extractRazorpayOrder({
+    event: 'order.paid',
+    payload: {
+      order: { entity: { id: 'order_ABC', amount_paid: 49900, currency: 'INR' } },
+      payment: { entity: { id: 'pay_ABC', order_id: 'order_ABC', amount: 49900, currency: 'INR', email: 'a@b.com' } },
+    },
+  });
+  const plinkPaidEv = extractRazorpayOrder({
+    event: 'payment_link.paid',
+    payload: {
+      payment_link: { entity: { id: 'plink_ABC', amount_paid: 49900, currency: 'INR', customer: { email: 'a@b.com' } } },
+      order: { entity: { id: 'order_ABC', amount_paid: 49900, currency: 'INR' } },
+    },
+  });
+  assert.equal(capturedEv.dedupeKey, 'order_ABC');
+  assert.equal(orderPaidEv.dedupeKey, 'order_ABC');
+  assert.equal(plinkPaidEv.dedupeKey, 'order_ABC');
 });
 
 test('Dodo Payments Standard Webhooks whsec_ verification, replay protection & extraction', async () => {
