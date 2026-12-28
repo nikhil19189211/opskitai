@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react';
 import {
+  Check,
   DownloadSimple,
   Eye,
   FilePdf,
+  ShareNetwork,
   ShoppingBagOpen,
 } from '@phosphor-icons/react';
 import { resolveItemPrice } from '../utils/currency';
+import { getShareableItemUrl } from '../utils/catalogUrl';
 import { getSafeExternalUrl } from '../utils/url';
 
 export default function CatalogCard({
@@ -13,15 +16,19 @@ export default function CatalogCard({
   currencyCode,
   onBuyOrDownload,
   onViewPdf,
+  onOpenDetail,
+  onShareItem,
   className = '',
 }) {
   const cardRef = useRef(null);
   const tiltRafRef = useRef(0);
   const [failedSrc, setFailedSrc] = useState('');
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const price = resolveItemPrice(item, currencyCode);
   const isPaid = item.pricingType === 'paid';
   const safePdfUrl = !isPaid ? getSafeExternalUrl(item.downloadUrl) : null;
+  const detailPath = getShareableItemUrl(item.id);
   const rawThumbSrc = getSafeExternalUrl(item.thumbnailUrl) || '';
   const thumbSrc = rawThumbSrc && failedSrc !== rawThumbSrc ? rawThumbSrc : '';
 
@@ -68,13 +75,20 @@ export default function CatalogCard({
     cardRef.current.style.setProperty('--glare-opacity', '0');
   }
 
-  function openPrimaryAction(e) {
-    if (safePdfUrl) {
-      onViewPdf?.(item);
-      return;
-    }
+  function openDetailAction(e) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    onBuyOrDownload(item);
+    onOpenDetail?.(item);
+  }
+
+  async function handleCopyCardShare(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const ok = await onShareItem?.(item);
+    if (ok) {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 1800);
+    }
   }
 
   return (
@@ -88,11 +102,9 @@ export default function CatalogCard({
     >
       {/* 16:9 Thumbnail & Corner Badges */}
       <a
-        href={safePdfUrl || `#item-${item.id}`}
-        target={safePdfUrl ? '_blank' : undefined}
-        rel={safePdfUrl ? 'noopener noreferrer' : undefined}
-        onClick={openPrimaryAction}
-        aria-label={safePdfUrl ? `Open PDF: ${item.title}` : item.title}
+        href={detailPath}
+        onClick={openDetailAction}
+        aria-label={`View details: ${item.title}`}
         className="group relative block aspect-video w-full overflow-hidden bg-[var(--surface-muted)] border-b border-hairline"
       >
         {thumbSrc ? (
@@ -154,10 +166,8 @@ export default function CatalogCard({
         <div className="space-y-2.5 min-w-0">
           <h3 className="font-display font-bold text-[14px] sm:text-base leading-snug text-primary line-clamp-2 min-w-0">
             <a
-              href={safePdfUrl || `#item-${item.id}`}
-              target={safePdfUrl ? '_blank' : undefined}
-              rel={safePdfUrl ? 'noopener noreferrer' : undefined}
-              onClick={openPrimaryAction}
+              href={detailPath}
+              onClick={openDetailAction}
               className="hover:text-accent transition-colors"
             >
               {item.title}
@@ -183,40 +193,65 @@ export default function CatalogCard({
           )}
         </div>
 
-        {/* Footer Actions: View PDF + Download (Free) or Buy (Paid) */}
-        <div className="pt-2.5 border-t border-hairline">
+        {/* Footer Actions: View PDF + Download (Free) or Buy (Paid) + Share Link */}
+        <div className="pt-2.5 border-t border-hairline flex items-center gap-1.5">
           {isPaid ? (
             <button
               type="button"
               onClick={() => onBuyOrDownload(item)}
-              className="w-full inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-3 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-[11px] sm:text-xs font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-3 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-[11px] sm:text-xs font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
             >
-              <ShoppingBagOpen className="w-3.5 h-3.5" weight="bold" aria-hidden="true" />
-              <span>Buy &amp; Email {price.formatted}</span>
+              <ShoppingBagOpen className="w-3.5 h-3.5 shrink-0" weight="bold" aria-hidden="true" />
+              <span className="truncate">Buy &amp; Email {price.formatted}</span>
             </button>
           ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <a
-                href={safePdfUrl || `#item-${item.id}`}
-                target={safePdfUrl ? '_blank' : undefined}
-                rel={safePdfUrl ? 'noopener noreferrer' : undefined}
-                onClick={openPrimaryAction}
-                className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-primary hover:text-accent border border-hairline text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <Eye className="w-3.5 h-3.5" weight="bold" aria-hidden="true" />
-                <span>View PDF</span>
-              </a>
+            <div className="flex-1 min-w-0 grid grid-cols-2 gap-1.5">
+              {safePdfUrl ? (
+                <a
+                  href={safePdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onViewPdf?.(item)}
+                  className="inline-flex items-center justify-center gap-1 h-8 px-2 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-primary hover:text-accent border border-hairline text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Eye className="w-3.5 h-3.5 shrink-0" weight="bold" aria-hidden="true" />
+                  <span>View PDF</span>
+                </a>
+              ) : (
+                <a
+                  href={detailPath}
+                  onClick={openDetailAction}
+                  className="inline-flex items-center justify-center gap-1 h-8 px-2 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-primary hover:text-accent border border-hairline text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Eye className="w-3.5 h-3.5 shrink-0" weight="bold" aria-hidden="true" />
+                  <span>Details</span>
+                </a>
+              )}
 
               <button
                 type="button"
                 onClick={() => onBuyOrDownload(item)}
-                className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-[11px] sm:text-xs font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1 h-8 px-2 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-[11px] sm:text-xs font-semibold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
               >
-                <DownloadSimple className="w-3.5 h-3.5" weight="bold" aria-hidden="true" />
+                <DownloadSimple className="w-3.5 h-3.5 shrink-0" weight="bold" aria-hidden="true" />
                 <span>Download</span>
               </button>
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={handleCopyCardShare}
+            aria-label={`Copy share link for ${item.title}`}
+            title="Copy shareable link"
+            className="w-8 h-8 sm:h-9 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-secondary hover:text-accent border border-hairline inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+          >
+            {copiedLink ? (
+              <Check className="w-3.5 h-3.5 text-[var(--success)]" weight="bold" aria-hidden="true" />
+            ) : (
+              <ShareNetwork className="w-3.5 h-3.5" weight="bold" aria-hidden="true" />
+            )}
+          </button>
         </div>
       </div>
     </article>

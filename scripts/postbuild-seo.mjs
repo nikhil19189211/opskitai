@@ -48,17 +48,12 @@ function injectNoscriptContent(templateHtml, innerHtml) {
 }
 
 function getItemPublicUrl(item) {
-  if (item.downloadUrl && item.downloadUrl.startsWith('/')) {
-    return `${siteOrigin}${item.downloadUrl}`;
-  }
-  return `${siteOrigin}/#item-${encodeURIComponent(item.id)}`;
+  return `${siteOrigin}/item/${encodeURIComponent(item.id)}`;
 }
 
 function buildHomeHtml(baseHtml) {
   const listItems = CATALOG_ITEMS.map((item) => {
-    const href = item.downloadUrl?.startsWith('/')
-      ? escapeHtml(item.downloadUrl)
-      : `/#item-${escapeHtml(encodeURIComponent(item.id))}`;
+    const href = `/item/${escapeHtml(encodeURIComponent(item.id))}`;
     return `<li><a href="${href}">${escapeHtml(item.title)}</a> — ${escapeHtml(item.summary || item.category)}</li>`;
   }).join('\n        ');
 
@@ -92,8 +87,8 @@ function build404Html(baseHtml) {
 function buildSitemapXml(todayIso) {
   const urls = [
     { loc: `${siteOrigin}/`, changefreq: 'weekly', priority: '1.0' },
-    ...CATALOG_ITEMS.filter((item) => item.downloadUrl?.startsWith('/')).map((item) => ({
-      loc: `${siteOrigin}${item.downloadUrl}`,
+    ...CATALOG_ITEMS.map((item) => ({
+      loc: `${siteOrigin}/item/${encodeURIComponent(item.id)}`,
       changefreq: 'monthly',
       priority: '0.8',
     })),

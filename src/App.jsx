@@ -9,7 +9,17 @@ import {
   lazy,
   Suspense,
 } from 'react';
-import { Stack, MagnifyingGlass, Sparkle, CheckCircle, EnvelopeSimple, X, CaretLeft, CaretRight } from '@phosphor-icons/react';
+import {
+  Stack,
+  MagnifyingGlass,
+  Sparkle,
+  CheckCircle,
+  EnvelopeSimple,
+  X,
+  CaretLeft,
+  CaretRight,
+  ShareNetwork,
+} from '@phosphor-icons/react';
 import { CATALOG_ITEMS, CATEGORIES, REEL_HIGHLIGHTS } from './data/catalog';
 import {
   getInitialCurrencyState,
@@ -19,6 +29,12 @@ import {
   saveCurrencyOverride,
 } from './utils/currency';
 import { getSafeExternalUrl } from './utils/url';
+import {
+  buildCatalogUrl,
+  getShareableFilterUrl,
+  getShareableItemUrl,
+  parseCatalogRoute,
+} from './utils/catalogUrl';
 import {
   trackPageViewOncePerSession,
   trackItemView,
@@ -34,6 +50,7 @@ import Footer from './components/Footer';
 
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const CheckoutModal = lazy(() => import('./components/CheckoutModal'));
+const ItemDetailModal = lazy(() => import('./components/ItemDetailModal'));
 const CatalogBot = lazy(() => import('./components/CatalogBot'));
 
 const SITE_ORIGIN = 'https://opskitai.pages.dev';
@@ -66,15 +83,31 @@ function isAdminLocation() {
   return cleanPath === '/admin' || window.location.hash === '#/admin';
 }
 
+function getInitialCatalogRoute() {
+  if (typeof window === 'undefined') {
+    return parseCatalogRoute({}, CATEGORIES);
+  }
+  return parseCatalogRoute(window.location, CATEGORIES);
+}
+
 export default function App() {
+  const initialRouteRef = useRef(null);
+  if (!initialRouteRef.current) {
+    initialRouteRef.current = getInitialCatalogRoute();
+  }
+  const initialRoute = initialRouteRef.current;
+
   const [currencyState, setCurrencyState] = useState(getInitialCurrencyState);
   const [isAdminRoute, setIsAdminRoute] = useState(isAdminLocation);
   const [catalogItems, setCatalogItems] = useState(CATALOG_ITEMS);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [reelHighlights, setReelHighlights] = useState(REEL_HIGHLIGHTS);
-  const [activeCategory, setActiveCategory] = useState(CATEGORIES[0]);
-  const [priceFilter, setPriceFilter] = useState('all');
-  const [onlyLatest, setOnlyLatest] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState(initialRoute.category);
+  const [priceFilter, setPriceFilter] = useState(initialRoute.priceFilter);
+  const [onlyLatest, setOnlyLatest] = useState(initialRoute.onlyLatest);
+  const [searchQuery, setSearchQuery] = useState(initialRoute.searchQuery);
+  const [selectedItemId, setSelectedItemId] = useState(initialRoute.itemId);
+  const trackedRouteItemRef = useRef('');
   const deferredSearch = useDeferredValue(searchQuery);
 
   const handleSelectCategory = (category) => {
@@ -132,6 +165,8 @@ export default function App() {
       }
     } catch {
       // Fallback silently to static catalog during local vite dev
+    } finally {
+      setCatalogLoaded(true);
     }
   }, []);
 
@@ -147,10 +182,25 @@ export default function App() {
     }
   }, [isAdminRoute]);
 
+  const selectedItem = useMemo(() => {
+    if (!selectedItemId) return null;
+    return catalogItems.find((item) => item.id === selectedItemId) || null;
+  }, [catalogItems, selectedItemId]);
+
   // Sync route state & meta tags on Back/Forward navigation
   useEffect(() => {
     function handleRouteChange() {
-      setIsAdminRoute(isAdminLocation());
+      const admin = isAdminLocation();
+      setIsAdminRoute(admin);
+      if (admin) return;
+      const parsed = parseCatalogRoute(window.location, CATEGORIES);
+      setSelectedItemId(parsed.itemId);
+      if (!parsed.itemId || parsed.hasExplicitCategory) {
+        setActiveCategory(parsed.category);
+      }
+      setPriceFilter(parsed.priceFilter);
+      setOnlyLatest(parsed.onlyLatest);
+      setSearchQuery(parsed.searchQuery);
     }
     window.addEventListener('hashchange', handleRouteChange);
     window.addEventListener('popstate', handleRouteChange);
@@ -159,6 +209,59 @@ export default function App() {
       window.removeEventListener('popstate', handleRouteChange);
     };
   }, []);
+
+  // Align category behind shared /item/<slug> link, track view once, and clear invalid slug after D1 load
+  useEffect(() => {
+    if (isAdminRoute || !selectedItemId) {
+      trackedRouteItemRef.current = '';
+      return;
+    }
+    if (selectedItem) {
+      if (trackedRouteItemRef.current !== selectedItem.id) {
+        trackedRouteItemRef.current = selectedItem.id;
+        trackItemView(selectedItem.id);
+      }
+      if (selectedItem.category && CATEGORIES.includes(selectedItem.category)) {
+        setActiveCategory(selectedItem.category);
+      }
+      return;
+    }
+    if (catalogLoaded) {
+      setSelectedItemId('');
+      const fallbackUrl = buildCatalogUrl(
+        { category: activeCategory, priceFilter, onlyLatest, searchQuery },
+        CATEGORIES[0]
+      );
+      window.history.replaceState({}, '', fallbackUrl);
+    }
+  }, [
+    isAdminRoute,
+    selectedItemId,
+    selectedItem,
+    catalogLoaded,
+    activeCategory,
+    priceFilter,
+    onlyLatest,
+    searchQuery,
+  ]);
+
+  // Keep filter URL query params synced whenever filters change on storefront
+  useEffect(() => {
+    if (isAdminRoute || selectedItemId) return;
+    const nextUrl = buildCatalogUrl(
+      {
+        category: activeCategory,
+        priceFilter,
+        onlyLatest,
+        searchQuery: deferredSearch,
+      },
+      CATEGORIES[0]
+    );
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (currentUrl !== nextUrl) {
+      window.history.replaceState({}, '', nextUrl);
+    }
+  }, [isAdminRoute, selectedItemId, activeCategory, priceFilter, onlyLatest, deferredSearch]);
 
   useEffect(() => {
     const setMetaContent = (selector, value) => {
@@ -171,20 +274,111 @@ export default function App() {
       document.title = 'Admin — OpsKitAI';
       setMetaContent('meta[name="robots"]', 'noindex, nofollow');
       if (canonicalEl) canonicalEl.setAttribute('href', `${SITE_ORIGIN}/admin`);
+    } else if (selectedItem) {
+      document.title = `${selectedItem.title} — OpsKitAI`;
+      setMetaContent(
+        'meta[name="description"]',
+        selectedItem.summary || DEFAULT_DESCRIPTION
+      );
+      setMetaContent('meta[name="robots"]', DEFAULT_ROBOTS);
+      if (canonicalEl) {
+        canonicalEl.setAttribute('href', `${SITE_ORIGIN}/item/${encodeURIComponent(selectedItem.id)}`);
+      }
     } else {
-      document.title = DEFAULT_TITLE;
+      const filterTitle =
+        activeCategory !== CATEGORIES[0]
+          ? `${activeCategory} — OpsKitAI`
+          : DEFAULT_TITLE;
+      document.title = filterTitle;
       setMetaContent('meta[name="description"]', DEFAULT_DESCRIPTION);
       setMetaContent('meta[name="robots"]', DEFAULT_ROBOTS);
-      if (canonicalEl) canonicalEl.setAttribute('href', `${SITE_ORIGIN}/`);
+      const canonicalPath = buildCatalogUrl(
+        { category: activeCategory, priceFilter, onlyLatest },
+        CATEGORIES[0]
+      );
+      if (canonicalEl) canonicalEl.setAttribute('href', `${SITE_ORIGIN}${canonicalPath}`);
     }
-  }, [isAdminRoute]);
+  }, [isAdminRoute, selectedItem, activeCategory, priceFilter, onlyLatest]);
 
   const navigateHome = useCallback(() => {
-    if (window.location.pathname !== '/' || window.location.hash) {
+    if (window.location.pathname !== '/' || window.location.search || window.location.hash) {
       window.history.pushState({}, '', '/');
     }
+    setSelectedItemId('');
     setIsAdminRoute(false);
   }, []);
+
+  const openItemDetail = useCallback((item) => {
+    if (!item?.id) return;
+    if (item.category && CATEGORIES.includes(item.category)) {
+      setActiveCategory(item.category);
+    }
+    setSelectedItemId(item.id);
+    const nextUrl = buildCatalogUrl({ itemId: item.id }, CATEGORIES[0]);
+    if (window.location.pathname !== nextUrl || window.location.search || window.location.hash) {
+      window.history.pushState({}, '', nextUrl);
+    }
+  }, []);
+
+  const closeItemDetail = useCallback(() => {
+    setSelectedItemId('');
+    const backUrl = buildCatalogUrl(
+      {
+        category: activeCategory,
+        priceFilter,
+        onlyLatest,
+        searchQuery,
+      },
+      CATEGORIES[0]
+    );
+    window.history.pushState({}, '', backUrl);
+  }, [activeCategory, priceFilter, onlyLatest, searchQuery]);
+
+  const handleShareItem = useCallback(
+    async (item) => {
+      if (!item?.id) return false;
+      const origin =
+        typeof window !== 'undefined' ? window.location.origin : SITE_ORIGIN;
+      const shareUrl = getShareableItemUrl(item.id, origin);
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({
+            title: item.title,
+            text: item.summary || item.title,
+            url: shareUrl,
+          });
+          return true;
+        } catch (err) {
+          if (err?.name === 'AbortError') return false;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        showToast(`Link copied: ${shareUrl}`);
+        return true;
+      } catch {
+        showToast(shareUrl);
+        return false;
+      }
+    },
+    [showToast]
+  );
+
+  const handleShareFilter = useCallback(async () => {
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : SITE_ORIGIN;
+    const shareUrl = getShareableFilterUrl(
+      { category: activeCategory, priceFilter, onlyLatest, searchQuery },
+      CATEGORIES[0],
+      origin
+    );
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast(`Filter link copied: ${shareUrl}`);
+    } catch {
+      showToast(shareUrl);
+    }
+  }, [activeCategory, priceFilter, onlyLatest, searchQuery, showToast]);
 
   const updatePill = useCallback(() => {
     const activeBtn = tabRefs.current[activeCategory];
@@ -325,22 +519,13 @@ export default function App() {
       }
       if (action.type === 'item' && action.item) {
         const target = action.item;
-        const safePdf = target.pricingType === 'free' ? getSafeExternalUrl(target.downloadUrl) : null;
-        if (safePdf) {
-          trackItemView(target.id);
-          window.open(safePdf, '_blank', 'noopener,noreferrer');
-          showToast(`Opening ${target.title}`);
-        }
-        setActiveCategory(target.category);
         setPriceFilter('all');
         setOnlyLatest(false);
         setSearchQuery('');
-        setTimeout(() => {
-          document.getElementById(`item-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 80);
+        openItemDetail(target);
       }
     },
-    [showToast]
+    [openItemDetail]
   );
 
   const handlePickRandomFromSection = useCallback(() => {
@@ -478,21 +663,12 @@ export default function App() {
   function handleOpenGuideFromReel(guideId) {
     const target = catalogItems.find((i) => i.id === guideId);
     if (!target) {
-      showToast('Guide PDF not found');
+      showToast('Guide not found');
       return;
     }
-    const safePdfUrl = target.pricingType === 'free' ? getSafeExternalUrl(target.downloadUrl) : null;
-    if (safePdfUrl) {
-      trackItemView(target.id);
-      window.open(safePdfUrl, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    setActiveCategory(target.category);
     setPriceFilter('all');
     setOnlyLatest(false);
-    setTimeout(() => {
-      document.getElementById(`item-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 80);
+    openItemDetail(target);
   }
 
   function handleSelectHighlight(highlight) {
@@ -606,8 +782,19 @@ export default function App() {
                     </h2>
                   </div>
 
-                  <div className="font-mono-code tabular-nums text-[10px] sm:text-[11px] text-muted shrink-0">
-                    {filteredItems.length} {filteredItems.length === 1 ? 'item' : 'items'}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleShareFilter}
+                      aria-label={`Copy shareable link for ${activeCategory} filter`}
+                      className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-[11px] font-medium text-secondary hover:text-accent border border-hairline transition-colors cursor-pointer"
+                    >
+                      <ShareNetwork size={12} weight="bold" aria-hidden="true" />
+                      <span>Copy Filter Link</span>
+                    </button>
+                    <div className="font-mono-code tabular-nums text-[10px] sm:text-[11px] text-muted shrink-0">
+                      {filteredItems.length} {filteredItems.length === 1 ? 'item' : 'items'}
+                    </div>
                   </div>
                 </div>
 
@@ -752,6 +939,8 @@ export default function App() {
                           currencyCode={currencyState.code}
                           onBuyOrDownload={handleBuyOrDownload}
                           onViewPdf={(viewed) => trackItemView(viewed.id)}
+                          onOpenDetail={openItemDetail}
+                          onShareItem={handleShareItem}
                           className="shrink-0 w-[85%] max-w-[330px] snap-center sm:w-auto sm:max-w-none sm:snap-none"
                         />
                       ))}
@@ -842,6 +1031,20 @@ export default function App() {
       </main>
 
       {!isAdminRoute && <Footer />}
+
+      {selectedItem && (
+        <Suspense fallback={null}>
+          <ItemDetailModal
+            item={selectedItem}
+            currencyCode={currencyState.code}
+            paused={Boolean(checkoutModalItem)}
+            onClose={closeItemDetail}
+            onBuyOrDownload={handleBuyOrDownload}
+            onViewPdf={(viewed) => trackItemView(viewed.id)}
+            onNotify={showToast}
+          />
+        </Suspense>
+      )}
 
       {checkoutModalItem && (
         <Suspense fallback={null}>

@@ -29,9 +29,7 @@ export async function onRequestPost(context) {
 
     const urlList = [
       `${siteOrigin}/`,
-      ...items
-        .filter((item) => item.downloadUrl?.startsWith('/') && !item.downloadUrl.startsWith('//'))
-        .map((item) => `${siteOrigin}${item.downloadUrl}`),
+      ...items.map((item) => `${siteOrigin}/item/${encodeURIComponent(item.id)}`),
     ];
 
     const res = await fetch('https://api.indexnow.org/indexnow', {

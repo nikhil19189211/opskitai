@@ -33,6 +33,13 @@ import {
   readBoundedBody,
 } from '../server/uploadValidation.js';
 import { getSafeExternalUrl } from '../src/utils/url.js';
+import {
+  buildCatalogUrl,
+  getShareableFilterUrl,
+  getShareableItemUrl,
+  parseCatalogRoute,
+} from '../src/utils/catalogUrl.js';
+import { renderItemHtml } from '../functions/item/[id].js';
 import { recordAnalyticsEvent, getAnalyticsDashboard } from '../server/analyticsStore.js';
 import { extractRazorpayOrder } from '../functions/api/webhooks/razorpay.js';
 import { extractDodoOrder } from '../functions/api/webhooks/dodo.js';
@@ -918,4 +925,75 @@ test('Razorpay webhook extraction skips void@razorpay.com, parseEmailSender vali
   assert.equal(resent.ok, true);
   assert.equal(rows[0].email_sent, 1);
   assert.equal(rows[0].resend_count, 1);
+});
+
+test('shareable catalog filter URLs, /item/<slug> parsing, and dynamic Open Graph HTML rendering work', () => {
+  const parsedFilter = parseCatalogRoute({
+    pathname: '/',
+    search: '?category=github&price=free&latest=1&q=ultron',
+    hash: '',
+  });
+  assert.equal(parsedFilter.category, 'Github');
+  assert.equal(parsedFilter.priceFilter, 'free');
+  assert.equal(parsedFilter.onlyLatest, true);
+  assert.equal(parsedFilter.searchQuery, 'ultron');
+  assert.equal(parsedFilter.itemId, '');
+
+  const parsedItemPath = parseCatalogRoute({ pathname: '/item/open-ultron-guide/', search: '', hash: '' });
+  assert.equal(parsedItemPath.itemId, 'open-ultron-guide');
+
+  const parsedItemQuery = parseCatalogRoute({ pathname: '/', search: '?item=open-ultron-guide', hash: '' });
+  assert.equal(parsedItemQuery.itemId, 'open-ultron-guide');
+
+  const parsedItemHash = parseCatalogRoute({ pathname: '/', search: '', hash: '#/item/open-ultron-guide' });
+  assert.equal(parsedItemHash.itemId, 'open-ultron-guide');
+
+  assert.equal(buildCatalogUrl({ category: 'Guide', priceFilter: 'all', onlyLatest: false, searchQuery: '' }), '/');
+  assert.equal(
+    getShareableFilterUrl({ category: 'Project', priceFilter: 'paid', onlyLatest: true, searchQuery: 'rag' }, 'Guide', 'https://opskitai.pages.dev'),
+    'https://opskitai.pages.dev/?category=Project&price=paid&latest=1&q=rag'
+  );
+  assert.equal(
+    getShareableItemUrl('open-ultron-guide', 'https://opskitai.pages.dev'),
+    'https://opskitai.pages.dev/item/open-ultron-guide'
+  );
+
+  const sampleShell = `<!doctype html><html><head>
+    <title>OpsKitAI — Resources, Setup Guides &amp; Projects</title>
+    <meta
+      name="description"
+      content="Default desc"
+    />
+    <link rel="canonical" href="https://opskitai.pages.dev/" />
+    <meta property="og:url" content="https://opskitai.pages.dev/" />
+    <meta property="og:title" content="Default OG" />
+    <meta
+      property="og:description"
+      content="Default OG Desc"
+    />
+    <meta property="og:image" content="https://opskitai.pages.dev/opskitai-avatar.jpg" />
+    <meta name="twitter:title" content="Default TW" />
+    <meta
+      name="twitter:description"
+      content="Default TW Desc"
+    />
+    <meta name="twitter:image" content="https://opskitai.pages.dev/opskitai-avatar.jpg" />
+  </head><body><noscript>Home</noscript></body></html>`;
+
+  const rendered = renderItemHtml(
+    sampleShell,
+    {
+      id: 'smart-campus-rag',
+      title: 'Smart Campus RAG Bot',
+      category: 'Project',
+      summary: 'Complete RAG bot with folder tree & deployment kit.',
+      thumbnailUrl: '/api/assets?key=public%2Fthumbnails%2Fsmart-campus-rag%2Fcover.png',
+    },
+    'https://opskitai.pages.dev'
+  );
+
+  assert.match(rendered, /<title>Smart Campus RAG Bot — OpsKitAI<\/title>/);
+  assert.match(rendered, /<link rel="canonical" href="https:\/\/opskitai\.pages\.dev\/item\/smart-campus-rag" \/>/);
+  assert.match(rendered, /property="og:image" content="https:\/\/opskitai\.pages\.dev\/api\/assets\?key=public%2Fthumbnails%2Fsmart-campus-rag%2Fcover\.png"/);
+  assert.match(rendered, /Complete RAG bot with folder tree &amp; deployment kit\./);
 });
