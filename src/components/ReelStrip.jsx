@@ -21,20 +21,34 @@ function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef
     if (!vid) return;
     vid.defaultMuted = true;
     vid.muted = true;
-    vid.play().catch(() => { });
   }, [safeVideoUrl]);
 
   return (
     <div
       ref={(el) => registerCardRef(idx, el)}
       style={style}
-      className={`reel-strip-card group absolute shrink-0 w-[118px] sm:w-[158px] aspect-[9/16] rounded-[15px] sm:rounded-[18px] bg-gradient-to-br ${safeGradient} text-left overflow-hidden border border-white/25`}
+      className={`reel-strip-card group absolute shrink-0 w-[118px] sm:w-[158px] aspect-[9/16] rounded-[15px] sm:rounded-[18px] bg-gradient-to-br ${safeGradient} text-left overflow-hidden border border-white/25 flex flex-col`}
     >
       {item.isLatest && (
-        <span className="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-[var(--accent)] text-[#FFFDF9] text-[8px] sm:text-[9px] font-semibold shadow-md border border-white/30 pointer-events-none">
+        <span className="absolute top-2 left-2 z-20 inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full bg-[var(--accent)] text-[#FFFDF9] text-[8px] sm:text-[9px] font-semibold shadow-md border border-white/30 pointer-events-none">
           <span className="w-1 h-1 rounded-full bg-[#FFFDF9] animate-pulse" aria-hidden="true" />
           <span>Latest</span>
         </span>
+      )}
+
+      {safeVideoUrl && (
+        <video
+          ref={videoRef}
+          src={safeVideoUrl}
+          poster={safePosterUrl || undefined}
+          muted
+          loop
+          playsInline
+          preload="none"
+          aria-hidden="true"
+          tabIndex={-1}
+          className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+        />
       )}
 
       {/* Tapping card body opens the Reel on Instagram */}
@@ -43,20 +57,9 @@ function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef
         onClick={() => onSelectHighlight(item)}
         title={`${item.title} — Watch on Instagram (@opskitai)`}
         aria-label={`${item.title} — Watch Reel on Instagram`}
-        className="block w-full h-full text-left cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+        className="relative z-10 flex-1 min-h-0 w-full text-left cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
       >
-        {safeVideoUrl ? (
-          <video
-            ref={videoRef}
-            src={safeVideoUrl}
-            poster={safePosterUrl || undefined}
-            muted
-            loop
-            playsInline
-            preload="none"
-            className="w-full h-full object-cover pointer-events-none"
-          />
-        ) : (
+        {!safeVideoUrl && (
           <div className="absolute inset-0 p-3 flex flex-col justify-between pointer-events-none">
             <div
               aria-hidden="true"
@@ -121,8 +124,8 @@ function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef
         )}
       </button>
 
-      {/* Bottom Gradient + Setup Guide Pill Button & Instagram Reel Button */}
-      <div className="absolute inset-x-0 bottom-0 p-2 sm:p-2.5 flex items-center justify-between gap-1.5 bg-gradient-to-t from-black/65 via-black/20 to-transparent pointer-events-none">
+      {/* Bottom Gradient + Setup Guide Pill Button & Instagram Reel Button (non-overlapping hit areas) */}
+      <div className="relative z-10 shrink-0 px-2 pb-2 pt-2 flex items-center justify-between gap-2 bg-gradient-to-t from-black/75 via-black/35 to-transparent">
         {item.guideId ? (
           <button
             type="button"
@@ -130,11 +133,11 @@ function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef
               e.stopPropagation();
               onSelectGuide(item);
             }}
-            title={`Open PDF Guide for ${item.title}`}
-            aria-label={`Open PDF Guide for ${item.title}`}
-            className="pointer-events-auto inline-flex items-center gap-1 h-5 sm:h-6 px-1.5 sm:px-2 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[#FFFDF9] text-[9px] sm:text-[10px] font-semibold shadow-md border border-white/35 transition-colors cursor-pointer shrink-0"
+            title={`Open Guide for ${item.title}`}
+            aria-label={`Open Guide for ${item.title}`}
+            className="inline-flex items-center gap-1 min-h-7 px-2.5 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[#FFFDF9] text-[10px] font-semibold shadow-md border border-white/35 transition-colors cursor-pointer shrink-0"
           >
-            <BookOpenText className="w-2.5 h-2.5 sm:w-[11px] sm:h-[11px]" weight="bold" aria-hidden="true" />
+            <BookOpenText className="w-3 h-3" weight="bold" aria-hidden="true" />
             <span>Guide</span>
           </button>
         ) : (
@@ -149,12 +152,12 @@ function ReelCard({ item, idx, onSelectHighlight, onSelectGuide, registerCardRef
           }}
           title="Watch Reel on Instagram"
           aria-label={`Watch ${item.title} Reel on Instagram`}
-          className="pointer-events-auto w-5 h-5 sm:w-6 sm:h-6 rounded-full text-white shadow-md border border-white/35 inline-flex items-center justify-center shrink-0 cursor-pointer hover:scale-105 transition-transform"
+          className="w-7 h-7 rounded-full text-white shadow-md border border-white/35 inline-flex items-center justify-center shrink-0 cursor-pointer hover:scale-105 transition-transform"
           style={{
             background: 'linear-gradient(135deg, #F58529 0%, #DD2A7B 50%, #8134AF 100%)',
           }}
         >
-          <InstagramLogo className="w-2.5 h-2.5 sm:w-3 sm:h-3" weight="bold" aria-hidden="true" />
+          <InstagramLogo className="w-3.5 h-3.5" weight="bold" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -209,7 +212,9 @@ export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, 
     let lastMoveTime = 0;
     let isHovered = false;
     let isVisible = true;
+    let allowVideoPlayback = false;
     let rafId = 0;
+    let resizeRafId = 0;
     let prevTime = performance.now();
     let lastSyncTime = 0;
     const prevState = [];
@@ -231,8 +236,6 @@ export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, 
           bestIdx = i;
         }
       }
-
-      const videoThreshold = (stage.clientWidth || window.innerWidth) < 640 ? 0.86 : 0.72;
 
       for (let i = 0; i < cardElements.length; i += 1) {
         const el = cardElements[i];
@@ -261,7 +264,7 @@ export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, 
         if (syncVideos) {
           const vid = cardVideos[i];
           if (!vid) continue;
-          const shouldPlay = !forcePauseAll && isVisible && (isCenterFocus || facing > videoThreshold);
+          const shouldPlay = allowVideoPlayback && !forcePauseAll && isVisible && isCenterFocus;
           if (shouldPlay) {
             if (vid.paused) vid.play().catch(() => {});
           } else if (!vid.paused) {
@@ -366,16 +369,34 @@ export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, 
       velocity = Math.max(-95, Math.min(95, velocity + stepDeg * 4.2));
     }
 
-    measureAndLayout();
-    applyCylinderFrame(true);
-
-    const ro = new ResizeObserver(() => {
-      measureAndLayout();
+    const videoWarmTimer = setTimeout(() => {
+      allowVideoPlayback = true;
       applyCylinderFrame(true);
-    });
-    ro.observe(stage);
-    window.addEventListener('resize', measureAndLayout);
+    }, 1500);
 
+    function enablePlaybackOnInteract() {
+      if (!allowVideoPlayback) {
+        allowVideoPlayback = true;
+        applyCylinderFrame(true);
+      }
+    }
+
+    function scheduleMeasure() {
+      if (resizeRafId) return;
+      resizeRafId = requestAnimationFrame(() => {
+        resizeRafId = 0;
+        measureAndLayout();
+        applyCylinderFrame(true);
+      });
+    }
+
+    scheduleMeasure();
+
+    const ro = new ResizeObserver(scheduleMeasure);
+    ro.observe(stage);
+    window.addEventListener('resize', scheduleMeasure);
+
+    stage.addEventListener('pointerdown', enablePlaybackOnInteract, { passive: true });
     stage.addEventListener('pointerdown', onPointerDown);
     stage.addEventListener('pointermove', onPointerMove);
     stage.addEventListener('pointerup', onPointerEnd);
@@ -405,10 +426,13 @@ export default function ReelStrip({ reels = REEL_HIGHLIGHTS, onSelectHighlight, 
     rafId = requestAnimationFrame(tick);
 
     return () => {
+      clearTimeout(videoWarmTimer);
       if (rafId) cancelAnimationFrame(rafId);
+      if (resizeRafId) cancelAnimationFrame(resizeRafId);
       ro.disconnect();
       io?.disconnect();
-      window.removeEventListener('resize', measureAndLayout);
+      window.removeEventListener('resize', scheduleMeasure);
+      stage.removeEventListener('pointerdown', enablePlaybackOnInteract);
       stage.removeEventListener('pointerdown', onPointerDown);
       stage.removeEventListener('pointermove', onPointerMove);
       stage.removeEventListener('pointerup', onPointerEnd);

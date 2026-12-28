@@ -73,7 +73,7 @@ export default function Header({
               aria-expanded={currencyOpen}
               aria-haspopup="menu"
               aria-label={`Currency: ${activeCurrency.code} (${currencyState.source})`}
-              className="inline-flex items-center gap-1 h-7 sm:h-8 px-2 sm:px-2.5 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-[10px] sm:text-[11px] font-medium text-primary border border-hairline transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-[10px] sm:text-[11px] font-medium text-primary border border-hairline transition-colors cursor-pointer"
             >
               <GlobeHemisphereWest className="w-3 h-3 sm:w-[13px] sm:h-[13px] text-accent shrink-0" aria-hidden="true" />
               <span className="font-mono-code font-medium">
@@ -139,7 +139,7 @@ export default function Header({
             type="button"
             onClick={onFocusSearch}
             aria-label="Search projects and guides"
-            className="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-primary hover:text-accent border border-hairline transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-primary hover:text-accent border border-hairline transition-colors cursor-pointer"
           >
             <MagnifyingGlass className="w-3 h-3 sm:w-3.5 sm:h-3.5" weight="bold" aria-hidden="true" />
           </button>

@@ -1,7 +1,6 @@
 import {
   useState,
   useEffect,
-  useLayoutEffect,
   useRef,
   useMemo,
   useDeferredValue,
@@ -107,6 +106,7 @@ export default function App() {
   const [onlyLatest, setOnlyLatest] = useState(initialRoute.onlyLatest);
   const [searchQuery, setSearchQuery] = useState(initialRoute.searchQuery);
   const [selectedItemId, setSelectedItemId] = useState(initialRoute.itemId);
+  const [botReady, setBotReady] = useState(false);
   const trackedRouteItemRef = useRef('');
   const deferredSearch = useDeferredValue(searchQuery);
 
@@ -380,20 +380,46 @@ export default function App() {
     }
   }, [activeCategory, priceFilter, onlyLatest, searchQuery, showToast]);
 
+  useEffect(() => {
+    if (isAdminRoute || botReady) return undefined;
+    let idleId = 0;
+    let timerId = 0;
+    const activate = () => setBotReady(true);
+
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(activate, { timeout: 2600 });
+    } else {
+      timerId = window.setTimeout(activate, 1800);
+    }
+
+    window.addEventListener('pointerdown', activate, { once: true, passive: true });
+    window.addEventListener('keydown', activate, { once: true, passive: true });
+    return () => {
+      if (idleId && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timerId) window.clearTimeout(timerId);
+      window.removeEventListener('pointerdown', activate);
+      window.removeEventListener('keydown', activate);
+    };
+  }, [isAdminRoute, botReady]);
+
   const updatePill = useCallback(() => {
     const activeBtn = tabRefs.current[activeCategory];
     const bar = filterBarRef.current;
     if (!activeBtn || !bar) return;
-    setPillStyle({
-      left: activeBtn.offsetLeft,
-      top: activeBtn.offsetTop,
-      width: activeBtn.offsetWidth,
-      height: activeBtn.offsetHeight,
-      opacity: 1,
+    requestAnimationFrame(() => {
+      setPillStyle({
+        left: activeBtn.offsetLeft,
+        top: activeBtn.offsetTop,
+        width: activeBtn.offsetWidth,
+        height: activeBtn.offsetHeight,
+        opacity: 1,
+      });
     });
   }, [activeCategory]);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (isAdminRoute) return;
     updatePill();
   }, [activeCategory, isAdminRoute, updatePill]);
@@ -761,17 +787,19 @@ export default function App() {
               id="projectsSection"
               className="relative overflow-x-clip pt-5 pb-6 sm:pt-12 sm:pb-12 px-4 sm:px-6 lg:px-8"
             >
-              <Suspense fallback={null}>
-                <CatalogBot
-                  containerRef={catalogSectionRef}
-                  catalogItems={catalogItems}
-                  activeCategory={activeCategory}
-                  itemCount={filteredItems.length}
-                  hasActiveFilters={hasActiveFilters}
-                  onPickRandomItem={handlePickRandomFromSection}
-                  onGuideNavigate={handleBotNavigate}
-                />
-              </Suspense>
+              {botReady && (
+                <Suspense fallback={null}>
+                  <CatalogBot
+                    containerRef={catalogSectionRef}
+                    catalogItems={catalogItems}
+                    activeCategory={activeCategory}
+                    itemCount={filteredItems.length}
+                    hasActiveFilters={hasActiveFilters}
+                    onPickRandomItem={handlePickRandomFromSection}
+                    onGuideNavigate={handleBotNavigate}
+                  />
+                </Suspense>
+              )}
               <div className="max-w-[1260px] mx-auto">
                 {/* Section Title Pill & Count */}
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -787,7 +815,7 @@ export default function App() {
                       type="button"
                       onClick={handleShareFilter}
                       aria-label={`Copy shareable link for ${activeCategory} filter`}
-                      className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-[11px] font-medium text-secondary hover:text-accent border border-hairline transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-8 px-3 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-[11px] font-medium text-secondary hover:text-accent border border-hairline transition-colors cursor-pointer"
                     >
                       <ShareNetwork size={12} weight="bold" aria-hidden="true" />
                       <span>Copy Filter Link</span>
@@ -830,7 +858,7 @@ export default function App() {
                             role="tab"
                             aria-selected={isActive}
                             onClick={() => handleSelectCategory(category)}
-                            className={`filter-tab relative z-10 h-7 sm:h-8 px-2.5 sm:px-3.5 text-[11px] sm:text-xs whitespace-nowrap cursor-pointer shrink-0 border ${
+                            className={`filter-tab relative z-10 min-h-8 sm:min-h-9 px-3 sm:px-3.5 text-xs whitespace-nowrap cursor-pointer shrink-0 border ${
                               isActive
                                 ? 'active border-transparent'
                                 : 'bg-[var(--bg)]/80 border-hairline sm:bg-transparent sm:border-transparent'
@@ -880,7 +908,7 @@ export default function App() {
                               type="button"
                               onClick={() => setPriceFilter(opt.id)}
                               aria-pressed={active}
-                              className={`h-7 px-2.5 sm:px-3 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                              className={`min-h-8 px-3 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                                 active
                                   ? 'bg-[var(--text-primary)] text-[var(--bg-elevated)] shadow-xs font-semibold'
                                   : 'text-secondary hover:text-primary'
@@ -896,7 +924,7 @@ export default function App() {
                         type="button"
                         onClick={() => setOnlyLatest((v) => !v)}
                         aria-pressed={onlyLatest}
-                        className={`inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-[11px] font-medium whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
+                        className={`inline-flex items-center gap-1.5 min-h-8 px-3 rounded-full text-xs font-medium whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
                           onlyLatest
                             ? 'bg-[var(--accent)] text-[var(--accent-ink)] border-transparent shadow-xs font-semibold'
                             : 'bg-[var(--surface)] text-secondary border-hairline hover:border-[var(--border-strong)] hover:text-primary'
@@ -916,7 +944,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={resetFilters}
-                        className="h-7 px-2.5 rounded-full text-[11px] font-semibold text-accent hover:bg-[var(--accent-soft)] whitespace-nowrap transition-colors cursor-pointer"
+                        className="min-h-8 px-3 rounded-full text-xs font-semibold text-accent hover:bg-[var(--accent-soft)] whitespace-nowrap transition-colors cursor-pointer"
                       >
                         Reset
                       </button>
@@ -948,7 +976,7 @@ export default function App() {
 
                     {filteredItems.length > 1 && (
                       <div className="sm:hidden mt-3 flex items-center justify-between gap-2 px-0.5">
-                        <div className="flex items-center gap-1.5" role="tablist" aria-label="Card slide indicator">
+                        <div className="flex items-center gap-0.5" role="group" aria-label="Card slide indicator">
                           {filteredItems.map((item, idx) => {
                             const isCurrent = idx === activeCardIdx;
                             return (
@@ -957,13 +985,18 @@ export default function App() {
                                 type="button"
                                 onClick={() => scrollToCard(idx)}
                                 aria-label={`Go to card ${idx + 1}: ${item.title}`}
-                                aria-selected={isCurrent}
-                                className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer ${
-                                  isCurrent
-                                    ? 'w-5 bg-[var(--accent)]'
-                                    : 'w-1.5 bg-[var(--border-strong)]'
-                                }`}
-                              />
+                                aria-current={isCurrent ? 'true' : undefined}
+                                className="min-w-6 min-h-6 inline-flex items-center justify-center cursor-pointer"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className={`block h-1.5 w-3.5 rounded-full transition-transform duration-200 ${
+                                    isCurrent
+                                      ? 'bg-[var(--accent)] scale-x-100 opacity-100'
+                                      : 'bg-[var(--border-strong)] scale-x-50 opacity-60'
+                                  }`}
+                                />
+                              </button>
                             );
                           })}
                         </div>
@@ -977,7 +1010,7 @@ export default function App() {
                             onClick={() => scrollToCard(activeCardIdx - 1)}
                             disabled={activeCardIdx === 0}
                             aria-label="Previous card"
-                            className="w-7 h-7 rounded-full surface-card inline-flex items-center justify-center text-primary disabled:opacity-40 cursor-pointer"
+                            className="w-8 h-8 rounded-full surface-card inline-flex items-center justify-center text-primary disabled:opacity-40 cursor-pointer"
                           >
                             <CaretLeft size={13} weight="bold" aria-hidden="true" />
                           </button>
@@ -986,7 +1019,7 @@ export default function App() {
                             onClick={() => scrollToCard(activeCardIdx + 1)}
                             disabled={activeCardIdx >= filteredItems.length - 1}
                             aria-label="Next card"
-                            className="w-7 h-7 rounded-full surface-card inline-flex items-center justify-center text-primary disabled:opacity-40 cursor-pointer"
+                            className="w-8 h-8 rounded-full surface-card inline-flex items-center justify-center text-primary disabled:opacity-40 cursor-pointer"
                           >
                             <CaretRight size={13} weight="bold" aria-hidden="true" />
                           </button>

@@ -111,6 +111,8 @@ export default function CatalogCard({
           <img
             src={thumbSrc}
             alt={item.title}
+            width="1280"
+            height="720"
             loading="lazy"
             decoding="async"
             onError={() => setFailedSrc(rawThumbSrc)}
@@ -211,6 +213,7 @@ export default function CatalogCard({
                   href={safePdfUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  aria-label={`View PDF: ${item.title}`}
                   onClick={() => onViewPdf?.(item)}
                   className="inline-flex items-center justify-center gap-1 h-8 px-2 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-primary hover:text-accent border border-hairline text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >
@@ -220,6 +223,7 @@ export default function CatalogCard({
               ) : (
                 <a
                   href={detailPath}
+                  aria-label={`View details: ${item.title}`}
                   onClick={openDetailAction}
                   className="inline-flex items-center justify-center gap-1 h-8 px-2 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--accent-soft)] text-primary hover:text-accent border border-hairline text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >

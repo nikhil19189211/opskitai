@@ -52,7 +52,7 @@ export async function onRequestGet(context) {
       );
     }
     headers.set('etag', object.httpEtag);
-    headers.set('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+    headers.set('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
     headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('Cross-Origin-Resource-Policy', 'same-origin');
 
