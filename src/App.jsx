@@ -726,7 +726,9 @@ export default function App() {
           onResetFilters={() => {
             navigateHome();
             handleSelectCategory(CATEGORIES[0]);
-            resetFilters();
+            setPriceFilter('all');
+            setOnlyLatest(true);
+            setSearchQuery('');
           }}
         />
       )}
@@ -1050,9 +1052,13 @@ export default function App() {
                             handleSelectCategory(CATEGORIES[0]);
                           }
                         }}
-                        className="mt-3 inline-flex items-center h-7 sm:h-8 px-3.5 sm:px-4 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-[11px] sm:text-xs font-semibold cursor-pointer"
+                        className="mt-3 inline-flex items-center h-8 px-4 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-xs font-semibold cursor-pointer"
                       >
-                        {hasActiveFilters ? 'Reset Filters' : `Browse ${CATEGORIES[0]}`}
+                        {hasActiveFilters
+                          ? onlyLatest && priceFilter === 'all' && !searchQuery.trim()
+                            ? `Show All ${activeCategory}`
+                            : 'Reset Filters'
+                          : `Browse ${CATEGORIES[0]}`}
                       </button>
                     )}
                   </div>

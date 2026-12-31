@@ -23,6 +23,7 @@ import {
 } from '../server/delivery.js';
 import {
   stripPrivateFields,
+  sortCatalogItems,
   upsertProductInDb,
   deleteProductInDb,
   getCatalogData,
@@ -928,6 +929,19 @@ test('Razorpay webhook extraction skips void@razorpay.com, parseEmailSender vali
 });
 
 test('shareable catalog filter URLs, /item/<slug> parsing, and dynamic Open Graph HTML rendering work', () => {
+  const parsedHomepage = parseCatalogRoute({ pathname: '/', search: '', hash: '' });
+  assert.equal(parsedHomepage.category, 'Guide');
+  assert.equal(parsedHomepage.onlyLatest, true);
+  assert.equal(parsedHomepage.priceFilter, 'all');
+
+  const parsedLatestOff = parseCatalogRoute({ pathname: '/', search: '?latest=0', hash: '' });
+  assert.equal(parsedLatestOff.category, 'Guide');
+  assert.equal(parsedLatestOff.onlyLatest, false);
+
+  const parsedCategoryShare = parseCatalogRoute({ pathname: '/', search: '?category=Github', hash: '' });
+  assert.equal(parsedCategoryShare.category, 'Github');
+  assert.equal(parsedCategoryShare.onlyLatest, false);
+
   const parsedFilter = parseCatalogRoute({
     pathname: '/',
     search: '?category=github&price=free&latest=1&q=ultron',
@@ -948,7 +962,12 @@ test('shareable catalog filter URLs, /item/<slug> parsing, and dynamic Open Grap
   const parsedItemHash = parseCatalogRoute({ pathname: '/', search: '', hash: '#/item/open-ultron-guide' });
   assert.equal(parsedItemHash.itemId, 'open-ultron-guide');
 
-  assert.equal(buildCatalogUrl({ category: 'Guide', priceFilter: 'all', onlyLatest: false, searchQuery: '' }), '/');
+  assert.equal(buildCatalogUrl({ category: 'Guide', priceFilter: 'all', onlyLatest: true, searchQuery: '' }), '/');
+  assert.equal(buildCatalogUrl({ category: 'Guide', priceFilter: 'all', onlyLatest: false, searchQuery: '' }), '/?latest=0');
+  assert.equal(
+    getShareableFilterUrl({ category: 'Github', priceFilter: 'all', onlyLatest: false, searchQuery: '' }, 'Guide', 'https://opskitai.pages.dev'),
+    'https://opskitai.pages.dev/?category=Github'
+  );
   assert.equal(
     getShareableFilterUrl({ category: 'Project', priceFilter: 'paid', onlyLatest: true, searchQuery: 'rag' }, 'Guide', 'https://opskitai.pages.dev'),
     'https://opskitai.pages.dev/?category=Project&price=paid&latest=1&q=rag'
@@ -956,6 +975,18 @@ test('shareable catalog filter URLs, /item/<slug> parsing, and dynamic Open Grap
   assert.equal(
     getShareableItemUrl('open-ultron-guide', 'https://opskitai.pages.dev'),
     'https://opskitai.pages.dev/item/open-ultron-guide'
+  );
+
+  // Verify recently uploaded items sort to the top ahead of older & static entries
+  const sorted = sortCatalogItems([
+    { id: 'old-static', sortOrder: 0, isLatest: true },
+    { id: 'older-upload', sortOrder: 0, isLatest: true, createdAt: '2026-12-26T10:00:00.000Z' },
+    { id: 'newest-upload', sortOrder: 0, isLatest: false, createdAt: '2026-12-31T10:00:00.000Z' },
+    { id: 'second-bucket', sortOrder: 1, isLatest: true, createdAt: '2026-12-31T12:00:00.000Z' },
+  ]);
+  assert.deepEqual(
+    sorted.map((x) => x.id),
+    ['newest-upload', 'older-upload', 'old-static', 'second-bucket']
   );
 
   const sampleShell = `<!doctype html><html><head>

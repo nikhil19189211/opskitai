@@ -36,10 +36,14 @@ export function parseCatalogRoute(locationLike = {}, categories = CATEGORIES) {
   const params = new URLSearchParams(String(search || ''));
   const rawPrice = String(params.get('price') || 'all').trim().toLowerCase();
   const priceFilter = rawPrice === 'free' || rawPrice === 'paid' ? rawPrice : 'all';
-  const latestVal = String(params.get('latest') || '').trim().toLowerCase();
-  const onlyLatest = latestVal === '1' || latestVal === 'true';
-  const searchQuery = String(params.get('q') || '');
   const rawCategory = params.get('category');
+  const itemId = extractItemSlugFromLocation({ pathname, search, hash });
+  const hasExplicitLatest = params.has('latest');
+  const latestVal = String(params.get('latest') || '').trim().toLowerCase();
+  const onlyLatest = hasExplicitLatest
+    ? latestVal === '1' || latestVal === 'true'
+    : !rawCategory && !itemId;
+  const searchQuery = String(params.get('q') || '');
 
   return {
     category: rawCategory ? matchCategory(rawCategory, categories) : categories[0] || DEFAULT_CATEGORY,
@@ -47,12 +51,12 @@ export function parseCatalogRoute(locationLike = {}, categories = CATEGORIES) {
     priceFilter,
     onlyLatest,
     searchQuery,
-    itemId: extractItemSlugFromLocation({ pathname, search, hash }),
+    itemId,
   };
 }
 
 export function buildCatalogUrl(
-  { category, priceFilter = 'all', onlyLatest = false, searchQuery = '', itemId = '' } = {},
+  { category, priceFilter = 'all', onlyLatest = true, searchQuery = '', itemId = '' } = {},
   defaultCategory = DEFAULT_CATEGORY
 ) {
   const cleanItemId = String(itemId || '').trim();
@@ -60,14 +64,18 @@ export function buildCatalogUrl(
     return `/item/${encodeURIComponent(cleanItemId)}`;
   }
 
+  const resolvedCategory = category || defaultCategory;
+  const isDefaultCategory = resolvedCategory === defaultCategory;
   const params = new URLSearchParams();
-  if (category && category !== defaultCategory) {
-    params.set('category', category);
+  if (!isDefaultCategory) {
+    params.set('category', resolvedCategory);
   }
   if (priceFilter === 'free' || priceFilter === 'paid') {
     params.set('price', priceFilter);
   }
-  if (onlyLatest) {
+  if (isDefaultCategory && !onlyLatest) {
+    params.set('latest', '0');
+  } else if (!isDefaultCategory && onlyLatest) {
     params.set('latest', '1');
   }
   const cleanSearch = String(searchQuery || '').trim();

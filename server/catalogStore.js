@@ -103,6 +103,8 @@ export function rowToProduct(row, { includePrivate = false } = {}) {
     published: row.published !== 0,
     deleted: Boolean(row.deleted),
     sortOrder: Number(row.sort_order || 0),
+    createdAt: row.created_at || '',
+    modifiedAt: row.modified_at || '',
   };
 
   if (includePrivate) {
@@ -129,6 +131,7 @@ export function rowToReel(row) {
     published: row.published !== 0,
     deleted: Boolean(row.deleted),
     sortOrder: Number(row.sort_order || 0),
+    createdAt: row.created_at || '',
   };
 }
 
@@ -138,11 +141,20 @@ export function stripPrivateFields(item) {
   return publicFields;
 }
 
-function sortCatalogItems(items) {
+function parseTimestampMs(raw) {
+  if (!raw || typeof raw !== 'string') return 0;
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+export function sortCatalogItems(items) {
   return [...items].sort((a, b) => {
-    const latestDiff = Number(Boolean(b.isLatest)) - Number(Boolean(a.isLatest));
-    if (latestDiff !== 0) return latestDiff;
-    return Number(a.sortOrder || 0) - Number(b.sortOrder || 0);
+    const orderDiff = Number(a.sortOrder || 0) - Number(b.sortOrder || 0);
+    if (orderDiff !== 0) return orderDiff;
+    const timeDiff =
+      parseTimestampMs(b.createdAt || b.modifiedAt) - parseTimestampMs(a.createdAt || a.modifiedAt);
+    if (timeDiff !== 0) return timeDiff;
+    return Number(Boolean(b.isLatest)) - Number(Boolean(a.isLatest));
   });
 }
 
@@ -312,6 +324,7 @@ export async function upsertProductInDb(env, data, { mode = 'upsert' } = {}) {
 
   const statusBadge = String(data.statusBadge || '').trim().slice(0, 40);
   const isLatestFlag = Boolean(data.isLatest || statusBadge === 'Latest');
+  const createdAt = String(data.createdAt || '').trim() || nowIso;
 
   await env.DB.prepare(
     `INSERT INTO products (
@@ -325,7 +338,7 @@ export async function upsertProductInDb(env, data, { mode = 'upsert' } = {}) {
       ?9, ?10, ?11, ?12, ?13, ?14, ?15,
       ?16, ?17, ?18, ?19, ?20, ?21,
       ?22, ?23, ?24, ?25, ?26, ?27, ?28,
-      ?29, ?30, 0, ?31, ?32, ?32, ?33, ?34
+      ?29, ?30, 0, ?31, ?35, ?32, ?33, ?34
     )
     ON CONFLICT(id) DO UPDATE SET
       title=?2, category=?3, pricing_type=?4, price_inr=?5, price_usd=?6, version=?7, updated_at=?8,
@@ -369,7 +382,8 @@ export async function upsertProductInDb(env, data, { mode = 'upsert' } = {}) {
       sortOrder,
       nowIso,
       thumbnailUrl,
-      statusBadge
+      statusBadge,
+      createdAt
     )
     .run();
 
@@ -412,6 +426,7 @@ export async function upsertReelInDb(env, data, { mode = 'upsert' } = {}) {
   const rawGradient = String(data.gradient || '').trim();
   const gradient = rawGradient && SAFE_GRADIENT_RE.test(rawGradient) ? rawGradient : DEFAULT_REEL_GRADIENT;
   const sortOrder = Math.round(parseNonNegativeNumber(data.sortOrder, 'Sort Order', 0));
+  const createdAt = String(data.createdAt || '').trim() || nowIso;
 
   await env.DB.prepare(
     `INSERT INTO reels (
@@ -435,7 +450,7 @@ export async function upsertReelInDb(env, data, { mode = 'upsert' } = {}) {
       data.isLatest ? 1 : 0,
       data.published === false ? 0 : 1,
       sortOrder,
-      nowIso
+      createdAt
     )
     .run();
 
@@ -553,11 +568,24 @@ async function ensureD1Schema(db) {
 export async function seedDefaultsIntoDb(env) {
   if (!env?.DB) throw new Error('D1 database binding DB is not configured.');
   await ensureD1Schema(env.DB);
+  const seedBaseMs = Date.UTC(2025, 0, 1);
   for (let i = 0; i < CATALOG_ITEMS.length; i += 1) {
-    await upsertProductInDb(env, { ...CATALOG_ITEMS[i], sortOrder: i, published: true });
+    const seedCreatedAt = new Date(seedBaseMs + (CATALOG_ITEMS.length - i) * 1000).toISOString();
+    await upsertProductInDb(env, {
+      ...CATALOG_ITEMS[i],
+      sortOrder: i,
+      published: true,
+      createdAt: seedCreatedAt,
+    });
   }
   for (let i = 0; i < REEL_HIGHLIGHTS.length; i += 1) {
-    await upsertReelInDb(env, { ...REEL_HIGHLIGHTS[i], sortOrder: i, published: true });
+    const seedCreatedAt = new Date(seedBaseMs + (REEL_HIGHLIGHTS.length - i) * 1000).toISOString();
+    await upsertReelInDb(env, {
+      ...REEL_HIGHLIGHTS[i],
+      sortOrder: i,
+      published: true,
+      createdAt: seedCreatedAt,
+    });
   }
   return { productsSeeded: CATALOG_ITEMS.length, reelsSeeded: REEL_HIGHLIGHTS.length };
 }
